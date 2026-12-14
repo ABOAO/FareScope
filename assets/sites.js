@@ -4,7 +4,8 @@
 (() => {
   const fares = typeof module === "undefined" ? globalThis.Fares : require("./fares.js");
   const { airports } = typeof module === "undefined" ? globalThis.FareAirports : require("./airports.js");
-  const group = (category, rows) => rows.map(([id, name, url]) => ({ id, name, category, url }));
+  const group = (category, rows) => rows.map(([id, name, url, carrierCode]) =>
+    ({ id, name, category, url, ...(carrierCode ? { carrierCode } : {}) }));
   const sites = [
     ...group("台灣旅行社", [
       ["eztravel", "易遊網 ezTravel", "https://flight.eztravel.com.tw/"],
@@ -45,41 +46,41 @@
       ["airpaz", "Airpaz", "https://www.airpaz.com/zh-tw"]
     ]),
     ...group("航空公司", [
-      ["china-airlines", "中華航空", "https://www.china-airlines.com/tw/zh"],
-      ["evaair", "長榮航空", "https://www.evaair.com/zh-tw/index.html"],
-      ["starlux", "星宇航空", "https://www.starlux-airlines.com/zh-TW/booking/book-flight/search-a-flight"],
-      ["tigerair", "台灣虎航", "https://www.tigerairtw.com/zh-TW/"],
-      ["mandarin", "華信航空", "https://www.mandarin-airlines.com/"],
-      ["uniair", "立榮航空", "https://www.uniair.com.tw/"],
-      ["dailyair", "德安航空", "https://www.dailyair.com.tw/"],
-      ["jal", "日本航空 JAL", "https://www.jal.co.jp/zh-tw/"],
-      ["ana", "全日空 ANA", "https://www.ana.co.jp/zh/tw/"],
-      ["peach", "樂桃航空", "https://www.flypeach.com/tw"],
-      ["jetstar", "捷星航空", "https://www.jetstar.com/tw/zh/home"],
-      ["koreanair", "大韓航空", "https://www.koreanair.com/tw/zh-tw"],
-      ["asiana", "韓亞航空", "https://flyasiana.com/C/TW/ZH/index"],
-      ["jeju", "濟州航空", "https://www.jejuair.net/zh-tw/main/base/index.do"],
-      ["cathay", "國泰航空", "https://www.cathaypacific.com/cx/zh_TW.html"],
-      ["hkexpress", "香港快運", "https://www.hkexpress.com/zh/flights"],
-      ["hongkongairlines", "香港航空", "https://www.hongkongairlines.com/zh_TW/homepage"],
-      ["airmacau", "澳門航空", "https://www.airmacau.com.mo/index.tw.html"],
-      ["airchina", "中國國際航空", "https://www.airchina.com.tw/"],
-      ["ceair", "中國東方航空", "https://tw.ceair.com/"],
-      ["csair", "中國南方航空", "https://www.csair.com/tw/tc/"],
-      ["xiamenair", "廈門航空", "https://www.xiamenair.com/tw-tw/"],
-      ["scoot", "酷航", "https://www.flyscoot.com/zhtw"],
-      ["singapore", "新加坡航空", "https://www.singaporeair.com/zh_TW/tw/home"],
-      ["malaysia", "馬來西亞航空", "https://www.malaysiaairlines.com/tw/zh_tw/home.html"],
-      ["thai", "泰國航空", "https://www.thaiairways.com/flights/zh-tw/"],
-      ["vietnam", "越南航空", "https://www.vietnamairlines.com/tw/zh/home"],
-      ["vietjet", "越捷航空", "https://www.vietjetair.com/zh-tw"],
-      ["pal", "菲律賓航空", "https://flights.philippineairlines.com/zh-tw/flights-from-taiwan"],
-      ["cebu", "宿霧太平洋航空", "https://www.cebupacificair.com/"],
-      ["united", "聯合航空", "https://www.united.com/zh-hant/tw/book-flight/united-reservations/"],
-      ["delta", "達美航空", "https://www.delta.com/"],
-      ["aircanada", "加拿大航空", "https://www.aircanada.com/tw/zh/aco/home.html"],
-      ["emirates", "阿聯酋航空", "https://www.emirates.com/tw/chinese/"],
-      ["klm", "荷蘭皇家航空", "https://www.klm.com.tw/deals"]
+      ["china-airlines", "中華航空", "https://flights.china-airlines.com/zh-tw/flights", "CI"],
+      ["evaair", "長榮航空", "https://flights.evaair.com/zh-tw/", "BR"],
+      ["starlux", "星宇航空", "https://www.starlux-airlines.com/flights/zh-tw/", "JX"],
+      ["tigerair", "台灣虎航", "https://booking.tigerairtw.com/", "IT"],
+      ["mandarin", "華信航空", "https://www.mandarin-airlines.com/b2c/bookingnpurchase", "AE"],
+      ["uniair", "立榮航空", "https://www.uniair.com.tw/rwd/B2C/booking/ubk_search.aspx", "B7"],
+      ["dailyair", "德安航空", "https://www.dailyair.com.tw/Dailyair/Page/", "DA"],
+      ["jal", "日本航空 JAL", "https://www.jal.co.jp/flights/zh-tw/", "JL"],
+      ["ana", "全日空 ANA", "https://www.ana.co.jp/plan-book/zh-tw/", "NH"],
+      ["peach", "樂桃航空", "https://booking.flypeach.com/tw", "MM"],
+      ["jetstar", "捷星日本航空", "https://www.jetstar.com/tw/zh/home", "GK"],
+      ["koreanair", "大韓航空", "https://www.koreanair.com/flights/zh-tw/", "KE"],
+      ["asiana", "韓亞航空", "https://flyasiana.com/I/TW/ZH/RevenueRegistTravel.do", "OZ"],
+      ["jeju", "濟州航空", "https://www.jejuair.net/zh-tw/main/base/index.do", "7C"],
+      ["cathay", "國泰航空", "https://flights.cathaypacific.com/destinations/zh_TW/", "CX"],
+      ["hkexpress", "香港快運", "https://www.hkexpress.com/zh/flights", "UO"],
+      ["hongkongairlines", "香港航空", "https://www.hongkongairlines.com/zh_TW/homepage", "HX"],
+      ["airmacau", "澳門航空", "https://www.airmacau.com.mo/index.tw.html", "NX"],
+      ["airchina", "中國國際航空", "https://www.airchina.com.tw/", "CA"],
+      ["ceair", "中國東方航空", "https://tw.ceair.com/", "MU"],
+      ["csair", "中國南方航空", "https://www.csair.com/tw/tc/", "CZ"],
+      ["xiamenair", "廈門航空", "https://www.xiamenair.com/tw-tw/", "MF"],
+      ["scoot", "酷航", "https://www.flyscoot.com/flights/en-sg/", "TR"],
+      ["singapore", "新加坡航空", "https://www.singaporeair.com/zh_TW/tw/home", "SQ"],
+      ["malaysia", "馬來西亞航空", "https://www.malaysiaairlines.com/tw/zh_tw/home.html", "MH"],
+      ["thai", "泰國航空", "https://www.thaiairways.com/flights/zh-tw/", "TG"],
+      ["vietnam", "越南航空", "https://www.vietnamairlines.com/en-tw/", "VN"],
+      ["vietjet", "越捷航空", "https://www.vietjetair.com/zh-tw", "VJ"],
+      ["pal", "菲律賓航空", "https://flights.philippineairlines.com/zh-tw/", "PR"],
+      ["cebu", "宿霧太平洋航空", "https://www.cebupacificair.com/", "5J"],
+      ["united", "聯合航空", "https://www.united.com/zh-hant/tw/book-flight/united-reservations/", "UA"],
+      ["delta", "達美航空", "https://www.delta.com/", "DL"],
+      ["aircanada", "加拿大航空", "https://www.aircanada.com/zh-tw/", "AC"],
+      ["emirates", "阿聯酋航空", "https://www.emirates.com/tw/chinese/book/", "EK"],
+      ["klm", "荷蘭皇家航空", "https://www.klm.com.tw/", "KL"]
     ])
   ];
 
@@ -136,6 +137,47 @@
     besttour: cabins("M", "W", "C", "F"),
     ezfly: cabins(1, 2, 3, 4),
     funtime: cabins("EC", "PE", "BS", "FR")
+  };
+
+  // The airlines' public PROS search panels accept the same parameters but
+  // use different cabin menus. Include a cabin label only for a distinct choice.
+  const panelCabins = {
+    economy: "ECONOMY", premium_economy: "PREMIUM_ECONOMY", business: "BUSINESS", first: "FIRST"
+  };
+  const panelClasses = {
+    CI: ["economy", "premium_economy", "business"],
+    BR: ["economy", "premium_economy", "business"],
+    JX: Object.keys(panelCabins),
+    CX: Object.keys(panelCabins),
+    JL: ["economy", "premium_economy", "business"],
+    NH: Object.keys(panelCabins),
+    KE: ["economy", "business"],
+    PR: ["premium_economy", "business"],
+    VN: ["economy", "premium_economy"],
+    TR: ["economy"],
+    UO: [], AC: [], TG: []
+  };
+  // The two fare calendars use airport pairs; their dates may differ from
+  // those requested. Domestic and Tigerair routes come from booking menus.
+  const publishedRoutes = {
+    soar: {
+      TPE: "AMS BKK CDG CNX CTS DAD DMK DPS FUK HKG ICN KIX KUL LAX LHR MEL MFM NGO NRT OKA PUS SFO SGN SIN SYD",
+      TSA: "GMP HND", KHH: "ICN KIX NRT PUS", RMQ: "HKG ICN"
+    },
+    farethai: {
+      TPE: "BKK CNX HKT HKG NRT KIX OKA ICN DAD SGN SIN FUK CTS PUS HAN DPS MNL PQC MFM CEB PVG SZX TFU PEK AMS LAX FRA SYD LHR CDG MXP JFK YVR SFO MAD PER ZRH BCN MUC",
+      KHH: "BKK NRT KIX", RMQ: "BKK"
+    },
+    tigerair: {
+      TPE: "NRT HND KIX OKJ YGJ KCZ FUK HSG KMI OIT NGO KMQ SDJ AXT HNA FKS KIJ CTS HKD OKA ISG ICN PUS CJU DAD",
+      KHH: "NRT HND KIX OKJ FUK KMJ NGO KMQ SDJ CTS OKA ISG GMP CJU DAD",
+      RMQ: "NGO OKA CJU", TNN: "KMJ OKA"
+    },
+    uniair: {
+      TSA: "KNH MZG LZN MFK HUN TTT", RMQ: "KNH MZG LZN", CYI: "KNH MZG", TNN: "KNH MZG", KHH: "KNH MZG",
+      HUN: "TSA", TTT: "TSA", KNH: "TSA RMQ CYI TNN KHH MZG", MZG: "TSA RMQ CYI TNN KHH KNH",
+      LZN: "TSA RMQ", MFK: "TSA"
+    }
   };
 
   // Google Flights' public search URL contains a base64url-encoded protobuf.
@@ -206,11 +248,53 @@
         });
       case "xotours":
         return build("/flight-booking", { origin, destination }, ["航線"]);
+      case "tigerair": {
+        const flights = publishedRoutes.tigerair;
+        if (!flights[origin]?.split(" ").includes(destination) &&
+            !flights[destination]?.split(" ").includes(origin)) return manual;
+        return build(site.url, {
+          adult: adults, children: 0, departureDate: departure, infant: 0, languageCode: "zh-tw",
+          outbound: `${origin}-${destination}`, inbound: `${destination}-${origin}`, returnDate, type: "roundTrip"
+        }, ["航線", "日期", "人數"]);
+      }
+      case "soar":
+      case "farethai":
+      case "uniair": {
+        if (!publishedRoutes[site.id][origin]?.split(" ").includes(destination)) return manual;
+        if (site.id === "uniair") return build(site.url, { DEP: origin, ARR: destination }, ["航線"]);
+        const pair = `${origin}-${destination}`.toLowerCase();
+        return build(site.id === "soar" ? `/routes/${pair}` : `/flights/${pair}/`, {}, ["航線"]);
+      }
     }
 
     // Do not guess a city/country or send domestic trips to international forms.
     if (!fromCountry || !toCountry || from === to || fromCountry === toCountry) return manual;
+    const code = site.carrierCode;
+    if (panelClasses[code]) {
+      if (code === "UO" && ![origin, destination].includes("HKG")) return manual;
+      if (code === "TR" && ![origin, destination].includes("SIN") &&
+          !([origin, destination].includes("TPE") && [origin, destination].some(x => ["NRT", "ICN"].includes(x)))) return manual;
+      const exactCabin = panelClasses[code].includes(cabin);
+      const fields = [code === "NH" ? "城市" : "航線", "日期", "人數"];
+      if (exactCabin) fields.push("艙等");
+      // Thai groups economy and premium, and business and first. Philippine
+      // Airlines' economy filter applies only to its deals, not the booking form.
+      const seat = code === "TG" ? (["business", "first"].includes(cabin) ? "BUSINESS" : "ECONOMY")
+        : exactCabin || (code === "PR" && cabin === "economy") ? panelCabins[cabin] : null;
+      return build(site.url, {
+        em_o: origin, em_d: destination, em_jt: "ROUND_TRIP", em_dd: departure, em_rd: returnDate,
+        em_pc: adults, ...(seat && { em_fc: seat })
+      }, fields);
+    }
     switch (site.id) {
+      case "united":
+        return build("/zh-hant/tw/fsr/choose-flights", {
+          f: origin, t: destination, d: departure, r: returnDate, tt: 0, px: adults
+        }, ["航線", "日期", "人數"]);
+      case "jetstar":
+        if (!([origin, destination].some(x => ["TPE", "KHH"].includes(x)) &&
+              [origin, destination].some(x => ["NRT", "KIX"].includes(x)))) return manual;
+        return build(site.url, { origin, destination, adults, "flight-type": 2 }, ["航線", "人數"]);
       case "eztravel":
         return build(`/tickets-roundtrip-${from}-${to}/`, {
           adults, children: 0, infants: 0, cabintype: cabinCode, airline: "", direct,

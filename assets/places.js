@@ -128,9 +128,9 @@
     const terms = norm(text).trim()
       .replace(regionPrefix, "$1 ")
       .replace(/州(?=\p{Script=Han})/gu, "州 ")
-      .replace(/(?<=[a-z\p{Script=Han}])(?:國際)?機場(?=\s|$|[a-z])/gu, "")
+      .replace(/([a-z\p{Script=Han}])(?:國際)?機場(?=\s|$|[a-z])/gu, "$1")
       .replace(/\s+(?:international\s+)?airport$/u, "")
-      .replace(/(?<=[a-z])(?=\p{Script=Han})|(?<=\p{Script=Han})(?=[a-z])/gu, " ")
+      .replace(/([a-z](?=\p{Script=Han})|\p{Script=Han}(?=[a-z]))/gu, "$1 ")
       .split(/\s+/).filter(Boolean);
     if (match && !terms.length) return [];
     const cityCodes = metro[match];

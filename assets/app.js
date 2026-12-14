@@ -4,10 +4,13 @@
   const { cabins, maxAdults, today, validate, splitReferences, matches, sameTrip, sortOffers, manualPrice, pastedPrices } = Fares;
   const { sites, linkFor } = FareSites;
   const $ = id => document.getElementById(id);
-  const providers = document.documentElement.dataset.providers.split(",").filter(Boolean);
-  const online = providers.includes("public");
-  const sourceNames = { public: "公開航線頁", skyscanner: "Skyscanner", serpapi: "Google 航班（SerpApi）" };
-  const labels = { skyscanner: "Skyscanner 報價", serpapi: "Google 航班 · 單組參考", reference: "公開參考價", manual: "自行記錄" };
+  const enabled = document.documentElement.dataset.providers.split(",").filter(Boolean);
+  const online = enabled.includes("public");
+  const local = "http://127.0.0.1:4173/";
+  const connected = () => !online && $("local-check").checked;
+  const providers = () => online ? enabled : connected() ? ["public", "exact", "portal"] : FareBridge.active ? ["exact"] : [];
+  const sourceNames = { public: "公開航線頁", exact: "山富旅遊與 Google 航班", portal: "航空官網", skyscanner: "Skyscanner", serpapi: "Google 航班（SerpApi）" };
+  const labels = { exact: "指定日期查價", portal: "航空官網查價", skyscanner: "Skyscanner 報價", serpapi: "Google 航班 · 單組參考", reference: "公開參考價", manual: "自行記錄" };
   const node = (tag, className, content) => {
     const el = document.createElement(tag);
     if (className) el.className = className;
@@ -42,7 +45,7 @@
   const localTime = iso => new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 16);
   const observed = item => item.observedAt ? item.observedAt + " 查得" : localTime(item.readAt) + (item.kind === "manual" ? " 記錄" : " 讀取");
   const duration = minutes => minutes ? Math.floor(minutes / 60) + " 小時 " + minutes % 60 + " 分" : "時長未提供";
-  const stopText = item => item.stops == null ? "中停未確認" : item.stops === 0 ? "直飛" :
+  const stopText = item => item.outboundOnly ? "去程航空，回程待選" : item.stops == null ? "中停未確認" : item.stops === 0 ? "直飛" :
     item.kind === "manual" ? "有中停" : item.outboundStops != null ? `去程 ${item.outboundStops} 次／回程 ${item.returnStops} 次` : `中停 ${item.stops} 次`;
   const party = q => `成人 ${q.adults} 位 · ${cabins[q.cabin]}`;
   const itinerary = q => `${q.origin} ⇄ ${q.destination}　${q.departure} 至 ${q.returnDate} · ${party(q)}`;
@@ -54,10 +57,15 @@
   });
 
   const manual = new Set();
-  // The static site only carries a small dated selection, never a live response.
-  const samples = FareSamples.filter(x => Date.now() - Date.parse(x.readAt) < 7 * 86400000 && x.departure >= today());
-  let references = samples;
+  const snapshot = q => FareArchive.read(globalThis.FareData, q, today());
+  let references = [];
+  let archived = [];
   let publishedRoute = "";
+  let coverage = [];
+  let sourceReports = {};
+  let matchedCount = 0;
+  let pendingReturn = 0;
+  let supplementaryCount = 0;
   let results = [];
   let current = [];
   let pageSize = 15;
@@ -68,13 +76,34 @@
   let scope = "auto";
   let editing = null;
   const renderChart = setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote });
-  const routeKey = q => [q.origin, q.destination, q.adults, q.cabin].join("-");
+  const routeKey = q => [q.origin, q.destination, q.adults, q.cabin, q.departure, q.returnDate, q.direct].join("-");
+  const sourceSites = {
+    exact: ["山富旅遊", "Google 航班"], portal: ["日本航空 JAL", "星宇航空", "國泰航空"],
+    serpapi: ["Google 航班"], skyscanner: ["Skyscanner"]
+  };
+  const detailsFor = id => (sourceSites[id] || []).map(name => ({ name, status: "idle" }));
+  const statusText = s => FareCoverage.labels[s.status] || "待確認";
+  function mode() {
+    $("connection").hidden = online;
+    $("connection-state").textContent = connected() ? "本機查價已選取 · 按查詢後連線" : FareBridge.active
+      ? "擴充已連接 · 查詢會開啟山富與 Google 航班" : "公開版 · 已存票價與各站查詢連結";
+    $("connect-help").textContent = connected() || FareBridge.active ? "查價設定" : "啟用指定日期查價";
+    $("mode").textContent = providers().length ? "按下查詢才連線。公開航線頁暫存最多 10 分鐘。" : "公開版 · 僅比對 7 天內讀取的公開參考價。";
+    if (!request) $("search-label").textContent = providers().length ? "查詢票價" : "比價與查票";
+  }
+  function progress(note = "") {
+    const description = matchedCount ? "符合條件 " + matchedCount + " 筆" : "尚未取得符合條件的報價";
+    $("progress").replaceChildren(description + (pendingReturn ? "，其中 " + pendingReturn + " 筆回程待選" : "") + (supplementaryCount ? "，另有同日參考價 " + supplementaryCount + " 筆" : "") + "。" + note);
+    const jump = node("a", "", "查看各站結果 ↓");
+    jump.href = "#websites";
+    $("progress").append(jump);
+  }
 
   function showSources() {
     const holder = $("statuses");
     holder.replaceChildren();
     for (const [id, name] of Object.entries(sourceNames)) {
-      const status = statuses[id] || (!providers.includes(id) ? (id === "public" ? "靜態節錄" : "未啟用") : "待查詢");
+      const status = statuses[id] || (!providers().includes(id) ? (id === "public" ? "已存參考價" : "未啟用") : "待查詢");
       holder.append(node("span", "", name + " · " + status));
     }
   }
@@ -82,23 +111,46 @@
   function renderSites() {
     const query = readQuery();
     const error = validate(query);
-    $("sites-context").textContent = error || `${itinerary(query)}。請至各站核對條件，按「記錄」可加入全體總價。`;
+    const priced = coverage.filter(r => r.best);
+    $("site-count").textContent = sites.length + " 站" + (error ? "" : " · " + priced.length + " 站有同日報價");
+    $("sites-context").textContent = error || itinerary(query) + "。點站名查詢，請核對帶入條件。";
     const term = $("site-search").value.trim().toLowerCase();
-    const choices = sites.filter(site => (category === "全部" || site.category === category) &&
-      (site.name + " " + site.id + " " + new URL(site.url).hostname).toLowerCase().includes(term));
+    const choices = coverage.filter(({ site, best }) => (category === "全部" || site.category === category) &&
+      (!$("priced-only").checked || best) &&
+      [site.name, site.id, site.carrierCode, new URL(site.url).hostname].join(" ").toLowerCase().includes(term));
+    for (const row of choices) row.target = error ? { url: row.site.url, fields: [] } : linkFor(row.site, query);
+    choices.sort((a,b) => a.group - b.group || (a.best?.price || 0) - (b.best?.price || 0) ||
+      Number(b.status === "pending") - Number(a.status === "pending") || b.target.fields.length - a.target.fields.length ||
+      Number(!!b.nearby) - Number(!!a.nearby));
     $("sites").replaceChildren();
     $("no-sites").hidden = !!choices.length;
     $("more-sites").hidden = choices.length <= 12;
-    $("more-sites").textContent = expanded ? "收合網站" : `查看其餘 ${choices.length - 12} 個網站`;
-    for (const site of choices.slice(0, expanded ? choices.length : 12)) {
+    $("more-sites").textContent = expanded ? "收合網站" : "查看其餘 " + (choices.length - 12) + " 個網站";
+    for (const row of choices.slice(0, expanded ? choices.length : 12)) {
+      const { site, best, status, nearby, target } = row;
       const card = node("div", "site");
       const info = node("div");
-      const { url, fields } = error ? { url: site.url, fields: [] } : linkFor(site, query);
+      const { url, fields } = target;
       const action = button("記錄", () => openQuote(site.name));
       action.setAttribute("aria-label", "記錄" + site.name + "票價");
       action.disabled = !!error;
       const label = fields.length ? "帶入" + fields.join("、") : "手動填寫";
-      info.append(link(url, site.name), node("small", fields.length ? "included" : "", label));
+      info.append(link(url, site.name));
+      if (best) {
+        card.classList.add("quoted");
+        const qualifier = row.group ? query.adults > 1 ? "單人參考" : "艙等未確認" :
+          best.kind === "manual" ? "自行記錄" : best.kind === "reference" ? "參考價" : "來回總價";
+        info.append(node("strong", "quoted-price", price(best.price) + (row.count > 1 ? " 起" : "")),
+          node("small", "", qualifier + " · " + row.count + " 筆" + (best.outboundOnly ? " · 回程待選" : "")),
+          node("small", "", observed(best)));
+      }
+      if (!best || ["pending", "blocked", "error", "busy"].includes(status)) {
+        const note = error ? "請先確認行程" : status === "pending" ? statusText(row) :
+          ["error", "blocked", "busy"].includes(status) ? statusText(row) :
+          nearby ? "僅有其他日期 " + nearby + " 筆" : status ? statusText(row) : "僅供前往原站查詢";
+        info.append(node("small", ["error", "blocked"].includes(status) ? "status-error" : "", note));
+      }
+      info.append(node("small", fields.length ? "included" : "", label));
       const missing = ["人數", "艙等"].filter(field => !fields.includes(field));
       if (fields.length && missing.length) info.append(node("small", "missing", "未帶入" + missing.join("、")));
       card.append(info, action);
@@ -110,7 +162,7 @@
     const tr = node("tr");
     const seller = node("td");
     seller.append(node("strong", "", item.seller), node("span", "subtext", labels[item.kind]));
-    if (item.kind === "reference" && item.details) seller.append(node("small", "", item.details));
+    if (item.kind === "reference" && item.details && !item.searched) seller.append(node("small", "", item.details));
     const money = node("td");
     money.append(node("span", "price", price(item.price)), node("small", "", observed(item)));
     if (item.adults > 1) money.append(node("small", "", "平均每人 " + price(item.price / item.adults)));
@@ -118,7 +170,7 @@
     trip.append(node("strong", "", FareCompare.carrierFor(item)?.name || "航空公司未註明"),
       node("small", "", item.cabin || "艙等未註明"),
       node("small", "", stopText(item) + (item.duration ? " · " + duration(item.duration) : "")));
-    if (item.details && item.kind !== "reference") {
+    if (item.details && (item.kind !== "reference" || item.searched)) {
       const details = node("details");
       details.append(node("summary", "", "航班明細"), node("div", "flight-info", item.details));
       trip.append(details);
@@ -148,9 +200,14 @@
     const q = readQuery();
     const error = validate(q);
     const earliest = today();
-    const { matching, supplementary } = splitReferences(references, q, earliest);
+    const { matching, supplementary, otherDates } = splitReferences(references, q, earliest);
     const items = error ? [] : [...results, ...manual, ...matching].filter(item =>
       sameTrip(item, q) && matches(item, q, earliest));
+    matchedCount = items.length;
+    pendingReturn = items.filter(item => item.outboundOnly).length;
+    supplementaryCount = supplementary.length;
+    coverage = FareCoverage.coverage(sites, items, supplementary, otherDates, Object.values(sourceReports).flat());
+    renderSites();
     const kindSelect = $("kind");
     for (const opt of kindSelect.options) {
       opt.disabled = opt.value !== "all" && !items.some(x => x.kind === opt.value);
@@ -182,12 +239,24 @@
     $("empty").replaceChildren();
     if (!visible.length) {
       const headline = error ? "請先調整查詢條件" : request ? "正在查詢票價…" :
-        (publishedRoute || !online ? "沒有符合條件的同日票價" : "查詢這趟行程的票價");
+        (publishedRoute || !providers().length ? "尚未取得這組日期的報價" : "查詢這趟行程的票價");
       const message = error || (request ? "各站回覆後會陸續顯示。" :
-        "可查看其他日期、前往售票網站或記錄自己的報價。");
+        "未收錄不代表沒有航班。可前往以下網站核對這組日期與票價。");
       $("empty").append(node("h3", "", headline), node("p", "muted", message));
       if (!error && !request) {
-        if (online && !publishedRoute) $("empty").append(button("查詢票價", () => $("filters-form").requestSubmit(), "button"));
+        if (providers().length && !publishedRoute) $("empty").append(button(!online && FareBridge.active && !connected() ? "返回上方查詢" : "查詢票價", () => {
+          $("search").scrollIntoView({block: "center"});
+          if (!online && FareBridge.active && !connected()) $("search").focus();
+          else $("filters-form").requestSubmit();
+        }, "button"));
+        const links = node("div", "quick-links");
+        for (const id of ["travel4u", "google", "china-airlines", "evaair", "starlux", "jal", "cathay"]) {
+          const site = sites.find(s => s.id === id);
+          const target = linkFor(site, q);
+          if (target.fields.includes("日期")) links.append(link(target.url,site.name));
+        }
+        $("empty").append(links);
+        if (!providers().length) $("empty").append(button("啟用指定日期查價", () => $("connect").showModal(), "button"));
         const browse = node("a", "button secondary", "前往查票網站");
         browse.href = "#websites";
         $("empty").append(browse);
@@ -258,14 +327,11 @@
         };
       }
     }
-    const best = new Map();
-    for (const item of sortOffers(others, "price-asc")) {
-      if (!best.has(item.seller)) best.set(item.seller, item);
-    }
-    $("flex-note").textContent = `${others.length} 筆 · 各來源最低一筆。` + (q.adults > 1
+    const best = FareCoverage.nearest(others, q);
+    $("flex-note").textContent = `${others.length} 筆 · 依去回程與所選日期的距離排序，每組列最低價。` + (q.adults > 1
       ? `以每人票價 × ${q.adults} 試算，未確認同價座位，未列入比價。`
       : "請核對出發日、回程日及艙等。未計入同日期比價。");
-    $("more-dates").hidden = others.length === best.size;
+    $("more-dates").hidden = others.length === best.length;
     for (const item of best.values()) {
       const card = node("article", "fare-card");
       const head = node("div", "fare-head");
@@ -298,58 +364,81 @@
     request?.abort();
     request = null;
     const q = readQuery();
-    if (publishedRoute !== routeKey(q)) {
-      publishedRoute = "";
-      references = samples;
-      statuses = {};
-    } else {
-      statuses = { public: statuses.public };
-    }
+    const page = snapshot(q);
+    archived = page.offers;
+    references = archived;
+    sourceReports = { public: page.sources.filter(s => !s.searched) };
+    for (const id of providers()) if (id !== "public") sourceReports[id] = detailsFor(id);
+    publishedRoute = "";
+    statuses = {};
     results = [];
+    $("local-link").href = local + "?" + new URLSearchParams(q);
+    $("local-link").hidden = !!validate(q);
     scope = "auto";
     $("cabin").style.setProperty("--size", cabins[q.cabin].length + "em");
     $("return-date").min = q.departure || today();
     $("kind").value = "all";
     $("filter-error").textContent = validate(q);
     $("progress").textContent = "";
-    const sample = samples.find(s => s.origin === q.origin && s.destination === q.destination && q.cabin === "economy");
-    sourceSummary(publishedRoute ? "已查詢" : sample ? "參考價 · " + localTime(sample.readAt).slice(5, 10).replace("-", "/") + " 讀取" :
-      online ? "查價來源" : "靜態版");
+    const sample = archived.find(item => sameTrip(item, q) && item.cabin === cabins[q.cabin]) || archived.find(item => !item.cabin || item.cabin === cabins[q.cabin]);
+    sourceSummary(sample ? "參考價 · " + localTime(sample.readAt).slice(5, 10).replace("-", "/") + " 讀取" : "查價來源");
     $("search").disabled = false;
-    $("search-label").textContent = online ? "查詢票價" : "比價與查票";
+    mode();
     showSources();
     renderResults(true);
     renderAlternatives();
-    renderSites();
   }
 
   async function lookup(id, q, controller) {
-    const timer = setTimeout(() => controller.abort(), 35000);
+    const child = new AbortController();
+    const stop = () => child.abort();
+    controller.signal.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(stop, id === "public" ? 18000 : 53000);
     try {
-      const response = await fetch("./api/" + id, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        credentials: "omit", body: JSON.stringify(q), signal: controller.signal
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "無法讀取");
+      let data;
+      if (!online && !connected() && id === "exact") {
+        data = await FareBridge.search(q, child.signal);
+      } else {
+        const response = await fetch((connected() ? local : "./") + "api/" + id, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          credentials: "omit", body: JSON.stringify(q), signal: child.signal
+        });
+        data = await response.json();
+        if (!response.ok) throw new Error(data.error || "無法讀取");
+      }
       if (request !== controller) return;
+      sourceReports[id] = data.sources?.length ? data.sources : detailsFor(id).map(s =>
+        ({ ...s, status: data.offers.length ? "ok" : "empty" }));
       if (id === "public") {
-        publishedRoute = routeKey(q);
-        references = data.offers;
-        const notes = { cabin: "未提供這個艙等", adults: "不支援此人數", error: "讀取失敗", unsupported: "未收錄航線", empty: "未提供價格" };
-        statuses[id] = data.sources.map(s => s.name + " " + (notes[s.status] || s.count + " 筆")).join("、");
-        renderAlternatives();
+        const refreshed = new Set(data.sources.filter(s => s.status === "ok").map(s => s.name));
+        references = [...data.offers, ...archived.filter(x => x.searched || !refreshed.has(x.seller))];
       } else {
         results.push(...data.offers);
-        statuses[id] = data.reason || (data.offers.length + " 筆" + (id === "serpapi" ? "（僅單組航班）" : data.partial ? "（部分結果）" : ""));
       }
-      renderResults();
+      const sameDate = data.offers.filter(x => sameTrip(x,q) && matches(x,q)).length;
+      const notes = sourceReports[id].filter(s => ["error","blocked","busy"].includes(s.status))
+        .map(s => s.name + " " + statusText(s));
+      statuses[id] = data.reason || ["符合條件 " + sameDate + " 筆", ...notes,
+        id === "serpapi" ? "僅單組航班" : data.partial ? "部分結果" : ""].filter(Boolean).join(" · ");
+      refresh();
     } catch (error) {
       if (request !== controller) return;
-      statuses[id] = controller.signal.aborted ? "逾時" : error.message;
+      statuses[id] = child.signal.aborted ? "逾時" : connected() && error instanceof TypeError ? "無法連接本機" : error.message;
+      sourceReports[id] = sourceReports[id].map(s => s.status === "unsupported" ? s : { ...s, status: "error" });
+      refresh();
     } finally {
       clearTimeout(timer);
+      controller.signal.removeEventListener("abort", stop);
       if (request === controller) showSources();
+    }
+    function refresh() {
+      // Keep saved results for unavailable providers. A fresh matching quote
+      // replaces the saved result from that same site for the active trip.
+      const refreshed = new Set(results.filter(x => sameTrip(x, q) && matches(x, q)).map(x => x.seller));
+      references = references.filter(x => !sameTrip(x, q) || !refreshed.has(x.seller));
+      renderResults();
+      renderAlternatives();
+      progress("其餘來源查詢中…");
     }
   }
 
@@ -358,37 +447,47 @@
     const q = readQuery();
     if (validate(q)) { update(); return; }
     if (request) return;
-    if (!online) {
-      $("progress").textContent = "已篩選靜態節錄並更新官網連結。可前往各站查詢最新票價。";
-      $(current.length || !$("supplement").hidden ? "results" : !$("flexible").hidden ? "flexible" : "websites").scrollIntoView();
+    const active = providers();
+    scope = "auto";
+    $("kind").value = "all";
+    if (!active.length) {
+      renderResults(true);
+      progress("公開版僅比對已存參考價，可啟用指定日期查價或前往原站。");
+      $("results").scrollIntoView();
       return;
     }
     const startScroll = window.scrollY;
-    scope = "auto";
     const controller = new AbortController();
     request = controller;
     results = [];
-    references = [];
-    publishedRoute = "";
-    $("kind").value = "all";
+    references = archived;
+    publishedRoute = routeKey(q);
     $("search").disabled = true;
     $("search-label").textContent = "查詢中…";
     sourceSummary("查詢中…");
-    $("progress").textContent = "正在查詢 " + providers.map(id => sourceNames[id]).join("、") + "…";
-    statuses = Object.fromEntries(providers.map(id => [id, "查詢中"]));
+    $("progress").textContent = "正在查詢 " + active.map(id => sourceNames[id]).join("、") + "…";
+    statuses = Object.fromEntries(active.map(id => [id, "查詢中"]));
+    for (const id of active) {
+      const before = id === "public" ? sourceReports.public : detailsFor(id);
+      sourceReports[id] = before.map(s => s.status === "unsupported" ? s : { ...s, status: "pending" });
+    }
     showSources();
     renderResults(true);
     renderAlternatives();
-    await Promise.all(providers.map(id => lookup(id, q, controller)));
+    await Promise.all(active.map(id => lookup(id, q, controller)));
     if (request !== controller) return;
     request = null;
     $("search").disabled = false;
     $("search-label").textContent = "重新查詢";
-    const failed = providers.some(id => /失敗|上限|逾時|錯誤|無法/.test(statuses[id]));
+    const failed = active.some(id => /失敗|驗證|上限|逾時|錯誤|無法|稍後|未啟用|仍有/.test(statuses[id]));
     sourceSummary(failed ? "部分來源無法讀取" : "查價來源與狀態");
-    $("progress").textContent = providers.map(id => id === "public" ? statuses[id] : sourceNames[id] + " " + statuses[id]).join(" · ") +
-      "。公開頁筆數包含其他日期。";
     renderResults();
+    const offline = active.every(id => statuses[id] === "無法連接本機");
+    progress(offline ? "無法連接本機，已保留公開參考價。請確認已啟動 npm start 並允許瀏覽器連線。" :
+      failed ? "部分來源無法讀取，已保留可用的報價。" : "已完成查詢。");
+    if (offline) {
+      $("progress").append(link($("local-link").href, "在本機版開啟此行程"));
+    }
     if (Math.abs(window.scrollY - startScroll) < 20 && !document.querySelector("dialog[open]") &&
         $("results").getBoundingClientRect().top > window.innerHeight * 0.36) {
       $("progress").scrollIntoView({ block: "start" });
@@ -470,7 +569,7 @@
   };
 
   $("more-results").onclick = () => { pageSize += 15; drawRows(); };
-  $("site-search").oninput = () => { expanded = false; renderSites(); };
+  $("priced-only").onchange = $("site-search").oninput = () => { expanded = false; renderSites(); };
   $("more-sites").onclick = () => { expanded = !expanded; renderSites(); };
   $("site-count").textContent = sites.length + " 站";
   for (const site of sites) $("sellers").append(new Option(site.name, site.name));
@@ -504,15 +603,19 @@
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
     });
   }
-  $("mode").textContent = online ? "按下查詢才會連線 · 公開參考價最長暫存 10 分鐘" : "靜態版 · 僅比對已存參考價，最新價格請到各站查詢";
+  $("connect-help").onclick = () => $("connect").showModal();
+  $("connect-close").onclick = () => $("connect").close();
+  $("local-option").hidden = location.origin !== "https://aboao.github.io";
+  $("local-check").onchange = () => { $("connect").close(); update(); };
+  document.addEventListener("farescope:ready", () => { mode(); showSources(); });
   $("source-help").textContent = [
-    online ? "公開頁來自中華航空、FareThai、SOAR 和 GoCarry。含其他日期，查價不保證有位。" :
-      "靜態版僅保留 7 天內讀取的部分航線。若在本機使用，於專案目錄執行 npm start，再開啟終端機顯示的網址，即可查詢公開票價頁。",
-    providers.includes("serpapi") ? "Google 航班只比較一組來回航班，每次查詢最多使用 3 次 SerpApi 請求，可能包含一小時內快取。" : "",
-    providers.length < 3 ? "合作查價服務需在伺服器設定相應的 API 金鑰。" : ""
+    "公開航線頁包含中華航空、星宇、國泰、全日空、菲律賓航空、加拿大航空、越南航空、FareThai、SOAR 和 GoCarry。每站公開日期不同，請至原站確認庫存、行李及含稅總價。",
+    enabled.includes("serpapi") ? "Google 航班 API 只比較一組來回，每次最多使用 3 次請求，可能包含一小時內快取。" : "",
+    "未提供自動報價的網站，可帶入行程或手動查詢。"
   ].filter(Boolean).join(" ");
-  const presetFor = code => FareCompare.featuredTrip(samples.filter(x => x.origin === "TPE" && x.destination === code));
-  const initial = presetFor("NRT") || FareCompare.featuredTrip(samples);
+  const presetFor = code => FareCompare.featuredTrip(snapshot({ origin: "TPE", destination: code }).offers
+    .filter(item => !item.cabin || item.cabin === cabins.economy));
+  const initial = presetFor("NRT");
   if (initial) setRoute(initial.origin, initial.destination);
   $("shortcuts").append(node("span", "", "熱門行程"));
   for (const [code, name] of Object.entries({ NRT:"東京", KIX:"大阪", ICN:"首爾", LAX:"洛杉磯", SFO:"舊金山" })) {
@@ -534,6 +637,16 @@
   $("departure-date").min = today();
   $("departure-date").value = initial?.departure || offset(30);
   $("return-date").value = initial?.returnDate || offset(34);
+  const params = Object.fromEntries(new URLSearchParams(location.search));
+  const trip = { ...params, direct: params.direct === "true", adults: Number(params.adults || 1), cabin: params.cabin || "economy" };
+  if (!validate(trip)) {
+    setRoute(trip.origin, trip.destination);
+    $("adults").value = trip.adults;
+    $("cabin").value = trip.cabin;
+    $("direct-only").checked = trip.direct;
+    $("departure-date").value = trip.departure;
+    $("return-date").value = trip.returnDate;
+  }
   for (const id of ["adults", "cabin", "departure-date", "return-date", "direct-only"]) {
     $(id).addEventListener("input", update);
   }
@@ -544,5 +657,9 @@
     drawRows();
   };
   update();
+  if (params.view === "seller" && !validate(trip)) {
+    $("by-seller").click();
+    progress(providers().length ? "按查詢可讀取最新結果。" : "公開參考價，請至原站確認。");
+  }
   $("results").setAttribute("aria-busy", "false");
 })();

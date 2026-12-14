@@ -1,6 +1,7 @@
 "use strict";
 
 const published = require("./public-fares");
+const airlines = require("./airline-fares");
 const soar = require("./soar");
 const goCarry = require("./gocarry");
 const { today, matchesRoute } = require("../assets/fares");
@@ -40,18 +41,24 @@ function createReader(fetchImpl = globalThis.fetch) {
     published.search(query, { fetchImpl, signal }),
     soar.search(query, { fetchImpl, signal }).catch(() => statusError("SOAR 旅行情報"))
   ]));
+  const readAirlines = cached(async (query, signal) => [
+    await airlines.search(query, { fetchImpl, signal }).catch(() => ({
+      offers: [], sources: airlines.names.map(name => statusError(name).sources[0])
+    }))
+  ]);
   const readDates = cached(async (query, signal) => [
     await goCarry.search(query, { fetchImpl, signal }).catch(() => statusError("GoCarry"))
   ]);
   return async query => {
     const route = [query.origin, query.destination, query.cabin ?? "economy"].join("-");
-    const [routePage, datePage] = await Promise.all([
+    const [routePage, datePage, airlinePage] = await Promise.all([
       readRoute(route, query),
-      readDates([route, query.departure, query.returnDate, query.direct, query.adults ?? 1].join("/"), query)
+      readDates([route, query.departure, query.returnDate, query.direct, query.adults ?? 1].join("/"), query),
+      readAirlines(route, query)
     ]);
     return {
-      sources: [...routePage.sources, ...datePage.sources],
-      offers: [...routePage.offers, ...datePage.offers],
+      sources: [...airlinePage.sources, ...routePage.sources, ...datePage.sources],
+      offers: [...airlinePage.offers, ...routePage.offers, ...datePage.offers],
       readAt: routePage.readAt
     };
   };

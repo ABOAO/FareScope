@@ -1,15 +1,20 @@
 {
   "name": "farescope",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "FareScope｜台美機場搜尋、多人機票比價與旅行社查詢",
   "scripts": {
     "start": "node server/index.js",
     "snapshot": "node server/snapshot.js",
     "test": "node --test",
-    "check": "node --check assets/app.js && node --check assets/picker.js && node --check assets/chart.js && node --check assets/demo.js && node --check assets/reference.js && node --check server/snapshot.js && npm test"
+    "check": "node --check assets/app.js && node --check assets/picker.js && node --check assets/chart.js && node --check assets/demo.js && node --check assets/reference.js && node --check server/snapshot.js && node --check assets/bridge.js && node --check server/observe.js && npm test",
+    "observe": "node server/observe.js",
+    "extension": "node scripts/bundle-extension.js"
   },
   "engines": {
     "node": ">=20.12"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
   }
 }

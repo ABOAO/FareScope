@@ -156,7 +156,7 @@ test("provider links use the requested number of adults and each site's cabin co
       const google = Buffer.from(params("google", change).get("tfs"), "base64url");
       assert.equal(google.toString("latin1").match(/\x40\x01/g).length, adults);
       assert.ok(google.includes(Buffer.from([72, index + 1])));
-      const complete = sites.filter(site => {
+      const complete = sites.filter(site => site.category !== "航空公司").filter(site => {
         const { fields } = result(site.id, change);
         return fields.includes("人數") && fields.includes("艙等");
       });
@@ -165,6 +165,76 @@ test("provider links use the requested number of adults and each site's cabin co
   }
   for (const site of sites) {
     assert.deepEqual(result(site.id), result(site.id, { adults: 1, cabin: "economy" }));
+  }
+});
+
+test("each airline has one marketing code, other sites do not claim a carrier", () => {
+  const airlines = sites.filter(s => s.category === "航空公司");
+  assert.equal(airlines.length, 35);
+  assert.equal(new Set(airlines.map(s => s.carrierCode)).size, airlines.length);
+  for (const site of airlines) assert.match(site.carrierCode, /^[A-Z0-9]{2}$/);
+  for (const site of sites.filter(s => s.category !== "航空公司")) assert.equal(site.carrierCode, undefined);
+  assert.equal(siteFor("jetstar").carrierCode, "GK");
+  assert.equal(siteFor("dailyair").carrierCode, "DA");
+});
+
+test("airline booking forms preserve the cross-year round trip with airline-specific cabin choices", () => {
+  const trip = { destination: "LAX", departure: "2026-12-28", returnDate: "2027-01-01" };
+  for (const id of ["china-airlines", "evaair", "starlux", "jal", "cathay", "koreanair", "vietnam"]) {
+    assert.deepEqual(Object.fromEntries(params(id, trip)), {
+      em_o: "TPE", em_d: "LAX", em_jt: "ROUND_TRIP", em_dd: "2026-12-28", em_rd: "2027-01-01",
+      em_pc: "1", em_fc: "ECONOMY"
+    }, id);
+    assert.deepEqual(result(id, trip).fields, ["航線", "日期", "人數", "艙等"]);
+  }
+  for (const id of ["china-airlines", "evaair", "starlux", "cathay", "jal"]) {
+    const change = { origin: "LAX", destination: "TPE", adults: 2, cabin: "premium_economy" };
+    assert.equal(params(id, change).get("em_fc"), "PREMIUM_ECONOMY");
+    assert.equal(params(id, change).get("em_o"), "LAX");
+    assert.equal(params(id, change).get("em_pc"), "2");
+    assert.equal(params(id, { ...change, cabin: "business" }).get("em_fc"), "BUSINESS");
+  }
+  for (const id of ["starlux", "ana", "cathay"]) {
+    assert.equal(params(id, { cabin: "first" }).get("em_fc"), "FIRST");
+  }
+  assert.deepEqual(result("ana", trip).fields, ["城市", "日期", "人數", "艙等"]);
+  for (const id of ["aircanada", "pal", "thai"]) {
+    assert.deepEqual(result(id, trip).fields, ["航線", "日期", "人數"]);
+  }
+  for (const id of ["evaair", "china-airlines", "jal", "koreanair"]) {
+    assert.equal(params(id, { cabin: "first" }).has("em_fc"), false);
+    assert.deepEqual(result(id, { cabin: "first" }).fields, ["航線", "日期", "人數"]);
+  }
+  assert.deepEqual(Object.fromEntries(params("united", trip)), {
+    f: "TPE", t: "LAX", d: "2026-12-28", r: "2027-01-01", tt: "0", px: "1"
+  });
+  assert.deepEqual(result("united", trip).fields, ["航線", "日期", "人數"]);
+});
+
+test("partial booking links and fare calendars only report fields they actually accept", () => {
+  assert.deepEqual(Object.fromEntries(params("tigerair", { adults: 2 })), {
+    adult: "2", children: "0", departureDate: "2027-03-01", infant: "0", languageCode: "zh-tw",
+    outbound: "TPE-NRT", inbound: "NRT-TPE", returnDate: "2027-03-15", type: "roundTrip"
+  });
+  assert.deepEqual(result("tigerair", { cabin: "business" }).fields, ["航線", "日期", "人數"]);
+  assert.equal(params("tigerair", { origin: "NRT", destination: "TPE" }).get("inbound"), "TPE-NRT");
+  assert.equal(params("tigerair", { origin: "TNN", destination: "OKA" }).get("outbound"), "TNN-OKA");
+  assert.deepEqual(Object.fromEntries(params("uniair", { origin: "TSA", destination: "KNH" })), { DEP: "TSA", ARR: "KNH" });
+  assert.deepEqual(result("uniair", { origin: "LZN", destination: "TSA" }).fields, ["航線"]);
+  assert.deepEqual(result("uniair", { origin: "KHH", destination: "LZN" }).fields, []);
+  assert.equal(url("soar").pathname, "/routes/tpe-nrt");
+  assert.equal(url("farethai").pathname, "/flights/tpe-nrt/");
+  for (const id of ["soar", "farethai"]) {
+    assert.deepEqual(result(id).fields, ["航線"]);
+    assert.deepEqual(result(id, { origin: "LAX", destination: "TPE" }).fields, []);
+  }
+  assert.deepEqual(result("jetstar").fields, ["航線", "人數"]);
+  assert.deepEqual(result("hkexpress", { destination: "HKG" }).fields, ["航線", "日期", "人數"]);
+  for (const id of ["jetstar", "hkexpress", "scoot", "uniair", "tigerair"]) {
+    assert.deepEqual(result(id, { destination: "LAX" }).fields, []);
+  }
+  for (const id of ["starlux", "evaair", "jal", "cathay", "united"]) {
+    assert.deepEqual(result(id, { destination: "MZG" }).fields, []);
   }
 });
 

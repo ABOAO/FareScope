@@ -4,6 +4,14 @@
 
 出發和抵達都能搜尋[台灣 19 座（含 2 座非一般客運）、美國 50 州與華盛頓特區 2,036 座、美屬地 25 座機場](docs/airports.md)，另保留 66 個其他國家或地區的航點。可輸入 IATA 三碼、已收錄的 ICAO 四碼、城市、州名或機場名稱，選擇「美國」可再按州篩選。台美資料有定期航班標記，收錄不保證一般旅客可搭乘或指定日期有票。未收錄的機場可在「全部」輸入自訂三碼。
 
+## 查指定日期
+
+[開啟桃園到洛杉磯的跨年比價](https://aboao.github.io/FareScope/?origin=TPE&destination=LAX&departure=2026-12-28&returnDate=2027-01-01&view=seller)
+
+- 公開版直接比對近 7 天讀取的同日參考價。每個網站會標出已收錄的金額、其他日期筆數、讀取狀態或可帶入的條件。沒有報價時仍可直接進入對應的售票頁。
+- 要查其他日期，可以在電腦安裝 [Chrome 擴充功能](docs/extension.md)，或使用下方的本機查價服務。在 GitHub Pages 按「啟用指定日期查價」可選擇連接本機。連線前瀏覽器可能會要求本機網路權限。未開啟這個選項不會向本機發送查詢。
+- [山富旅遊及 Google 航班](docs/exact-fares.md)的部分結果是選定日期的來回參考總價，僅確定去程航空。圖表用「去程 · 回程待選」分列，實際搭配可能改變價格。雙程直飛只保留兩程皆可確認的報價。
+
 ## 比較航空公司
 
 - 首頁預設開啟桃園到東京成田，從 7 天內的公開資料選擇可比較航空公司最多的一組去回日期。點選熱門行程可換航線及參考日期，未讀到資料時可自行選擇日期。
@@ -13,9 +21,10 @@
 
 ## 本機查票
 
-使用 Node.js 20.12 以上，不需要安裝套件。於專案目錄執行
+使用 Node.js 20.12 以上。安裝桌面版 Google Chrome 後，在專案目錄執行
 
 ```bash
+npm ci
 npm start
 ```
 
@@ -31,9 +40,10 @@ npm start
 
 | 模式 | 涵蓋範圍 | 限制 |
 |---|---|---|
-| 免金鑰公開參考價 | [中華航空與 FareThai](docs/public-fares.md)、[SOAR 旅行情報](https://soar.com.tw/routes)、[GoCarry](docs/gocarry.md) | 航線頁及近期查價紀錄，不能保證即時有位。四站合計收錄 237 組台灣出發機場，未逐條驗證 |
+| 免金鑰公開參考價 | [中華航空與 FareThai](docs/public-fares.md)、[SOAR 旅行情報](https://soar.com.tw/routes)、[GoCarry](docs/gocarry.md) | 航線頁及近期查價紀錄，不能保證即時有位。另含[六家航空官網](docs/airline-fares.md)，十站航線表共 486 組，實際列價取決於來源 |
+| 公開行程查詢 | 本機 Chrome 查詢山富、Google 航班及[日本航空、星宇、國泰](docs/sites.md) | 官網指定日讀取限一人經濟艙，需在原站確認回程、稅費和座位。網站驗證或動態載入失敗時會標示狀態 |
 | 合作查價 | [Skyscanner](docs/skyscanner.md) 的售票商報價、[SerpApi 取得的 Google 航班](docs/serpapi.md) 單組行程賣家比價 | 要有對應服務的金鑰。賣家依實際上游結果而定，未用正式金鑰實測 |
-| [查票網站](docs/sites.md) | 13 家台灣旅行社、8 個國際訂票網站、11 個比價平台、35 家航空公司 | 外站需自行確認票價。桃園到洛杉磯有 14 站能傳成人數及艙等，反向有 13 站。每個入口均標示可傳條件 |
+| [查票網站](docs/sites.md) | 13 家台灣旅行社、8 個國際訂票網站、11 個比價平台、35 家航空公司 | 外站需自行確認票價。桃園到洛杉磯有 27 站能傳去回日期，其中 22 站可傳人數及艙等。每個入口均標示可傳條件 |
 
 公開來源涵蓋桃園、松山、高雄和台中出發的部分航線。從美國、其他台灣機場出發或自訂目的地時仍可使用查票入口、記錄及有設定的合作服務。GoCarry 和 Skyscanner API 最多支援 8 位成人。Skyscanner 部分航段可能沒有獨立艙等資訊，付款前請確認各航段艙等、行李、稅費及座位。
 
@@ -45,9 +55,17 @@ npm start
 
 ## 靜態網站與原型
 
-直接開啟 `index.html` 或用 GitHub Pages 發佈根目錄，保留 `assets/` 與 `demo.html` 即可使用。靜態頁只提供 11 條熱門航線的少量節錄、查票連結、記錄及匯出。超過 7 天的節錄和已過去的出發日會自動隱藏。需要重新讀取公開來源時請使用本機查票模式。
+直接開啟 `index.html` 或用 GitHub Pages 發佈根目錄，保留 `assets/` 與 `demo.html`。靜態頁不執行 Node 服務，會排除過期與已出發的報價。可使用查票連結、記錄及匯出。
 
-維護者可執行 `npm run snapshot` 手動更新 `assets/reference.js`。只查公開航線，每條優先選出同日可比較最多家航空公司的一組日期，另保留每個來源及各已註明艙等的最低價，會保留原始日期與出處。無排程，沒有自動發佈。公開部署前請確認各來源適用條件。
+維護者可用以下指令更新 `assets/reference.js`。第一個指令依可搜尋的機場清單逐條更新，使用同一頁的資料解析各艙等。第二個指令只更新列出的航線。第三個指令透過本機 Chrome 補查一組指定日期的單人經濟艙。使用前請確認資料來源適用條件並換成未來日期。
+
+```bash
+npm run snapshot
+npm run snapshot -- TPE-LAX TPE-NRT
+npm run observe -- TPE LAX 2026-12-28 2027-01-01
+```
+
+更新保留各日期和原始價格，讀取失敗時保留仍在期限內的舊價。請依序執行，完成後才發布生成檔。指令不使用付費 API，也不會自動發布。
 
 原來 6 筆固定虛構行程、示範圖表、DEMO Excel 及手動 API 連線診斷移至 [demo.html](demo.html)，不會混入首頁。
 
@@ -57,4 +75,4 @@ npm start
 npm run check
 ```
 
-包含 JavaScript 語法與離線測試。詳見[架構與來源](docs/architecture.md)、[網站清單與驗證範圍](docs/sites.md)、[視覺素材](docs/visual-assets.md)和[實測紀錄](docs/verification.md)。
+包含 JavaScript 語法與離線測試。執行 `node scripts/verify-pages.js` 可用本機 Chrome 測直接開啟檔案，附加 `--published` 則檢查正式網址。詳見[架構與來源](docs/architecture.md)、[網站清單與驗證範圍](docs/sites.md)、[視覺素材](docs/visual-assets.md)和[實測紀錄](docs/verification.md)。

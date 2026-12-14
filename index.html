@@ -8,17 +8,20 @@
   <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
   <title>FareScope｜機票比價雷達</title>
   <link rel="preload" as="image" href="./assets/flight.jpg">
-  <link rel="stylesheet" href="./assets/search.css">
-  <script defer src="./assets/fares.js"></script>
-  <script defer src="./assets/airports.js"></script>
-  <script defer src="./assets/places.js"></script>
-  <script defer src="./assets/picker.js"></script>
-  <script defer src="./assets/sites.js"></script>
-  <script defer src="./assets/reference.js"></script>
-  <script defer src="./assets/workbook.js"></script>
-  <script defer src="./assets/compare.js"></script>
-  <script defer src="./assets/chart.js"></script>
-  <script defer src="./assets/app.js"></script>
+  <link rel="stylesheet" href="./assets/search.css?v=051">
+  <script defer src="./assets/fares.js?v=051"></script>
+  <script defer src="./assets/airports.js?v=051"></script>
+  <script defer src="./assets/places.js?v=051"></script>
+  <script defer src="./assets/picker.js?v=051"></script>
+  <script defer src="./assets/sites.js?v=051"></script>
+  <script defer src="./assets/archive.js?v=051"></script>
+  <script defer src="./assets/coverage.js?v=051"></script>
+  <script defer src="./assets/bridge.js?v=051"></script>
+  <script defer src="./assets/reference.js?v=051"></script>
+  <script defer src="./assets/workbook.js?v=051"></script>
+  <script defer src="./assets/compare.js?v=051"></script>
+  <script defer src="./assets/chart.js?v=051"></script>
+  <script defer src="./assets/app.js?v=051"></script>
 </head>
 <body>
   <svg id="symbols" width="0" height="0" aria-hidden="true">
@@ -87,13 +90,39 @@
         <div id="shortcuts" aria-label="熱門航線"></div>
         <button class="plain" id="source-summary" aria-haspopup="dialog" aria-controls="sources"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>查價來源</button>
       </div>
+      <div id="connection" hidden>
+        <span id="connection-state"></span>
+        <button id="connect-help" class="text-button" type="button" aria-haspopup="dialog">指定日期查價</button>
+      </div>
     </section>
+    <dialog id="connect" aria-labelledby="connect-title">
+      <div class="picker-head"><h2 id="connect-title">指定日期查價</h2><button class="close" type="button" aria-label="關閉查價設定" id="connect-close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <p>公開版比對曾查到的票價。要查任選日期，請選擇以下方式，也可直接前往各站。</p>
+      <h3>使用這台電腦的 FareScope</h3>
+      <p>在專案內執行 <code>npm ci</code> 及 <code>npm start</code>，安裝 Chrome 後可查指定日期。連接後，每次按下查詢才會把行程傳到這台電腦的 4173 埠。</p>
+      <label id="local-option" class="check"><input id="local-check" type="checkbox">在這個分頁連接本機查價</label>
+      <a id="local-link" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:4173/">在本機版開啟此行程 ↗</a>
+      <h3>使用 Chrome 擴充功能</h3>
+      <p>在電腦上下載並解壓，於 <code>chrome://extensions</code> 開啟開發人員模式，載入解壓後的資料夾，再重新整理公開版。按查詢會開啟山富和 Google 航班分頁，比對畫面中的公開票價。</p>
+      <a download href="./assets/farescope-extension.zip?v=051">下載擴充功能 ZIP</a>
+      <a href="https://github.com/ABOAO/FareScope/blob/main/docs/extension.md" target="_blank" rel="noopener noreferrer">安裝與權限說明 ↗</a>
+    </dialog>
     <dialog id="sources" aria-labelledby="sources-title">
       <div class="picker-head"><h2 id="sources-title">查價來源與狀態</h2><button class="close" type="button" aria-label="關閉來源" id="sources-close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
       <p id="mode"></p><div id="statuses"></div>
       <p id="source-help"></p><p class="muted" id="airport-summary"></p>
     </dialog>
     <noscript><p class="notice">請開啟 JavaScript 使用查詢與比價功能。</p></noscript>
+    <p id="load-error" class="notice" hidden>網頁檔案載入不完整。請重新整理或使用新版瀏覽器開啟。<a href="https://www.google.com/travel/flights?hl=zh-TW">前往 Google 航班</a></p>
+    <script>
+      window.addEventListener("load", function () {
+        var results = document.getElementById("results");
+        if (results.getAttribute("aria-busy") === "true") {
+          results.setAttribute("aria-busy", "false");
+          document.getElementById("load-error").hidden = false;
+        }
+      });
+    </script>
     <p role="status" id="progress"></p>
 
     <section id="results" aria-labelledby="results-title" aria-busy="true">
@@ -133,7 +162,7 @@
         <div class="result-toolbar" id="toolbar">
           <h3>報價明細 <span id="result-count"></span></h3>
           <div class="actions">
-            <select aria-label="票價來源" id="kind"><option value="all">全部來源</option><option value="skyscanner">Skyscanner</option><option value="serpapi">Google 航班</option><option value="reference">公開參考價</option><option value="manual">自行記錄</option></select>
+            <select aria-label="票價來源" id="kind"><option value="all">全部來源</option><option value="exact">指定日期查價</option><option value="portal">航空官網查價</option><option value="skyscanner">Skyscanner</option><option value="serpapi">Google 航班</option><option value="reference">公開參考價</option><option value="manual">自行記錄</option></select>
             <select id="sort-order" aria-label="明細排序"><option value="price-asc">價格由低到高</option><option value="price-desc">價格由高到低</option><option value="duration-asc">去程由短到長</option><option value="duration-desc">去程由長到短</option></select>
           </div>
         </div>
@@ -155,7 +184,7 @@
 
     <section id="flexible" aria-labelledby="flex-title" hidden>
       <div class="section-head">
-        <div><h2 id="flex-title">其他日期的參考價</h2><p class="muted" id="flex-note"></p></div>
+        <div><h2 id="flex-title">鄰近日期的參考價</h2><p class="muted" id="flex-note"></p></div>
         <button class="text-button" type="button" id="more-dates" aria-expanded="false" aria-controls="date-list">查看所有日期</button>
       </div>
       <button type="button" id="compare-date" class="button secondary" hidden></button>
@@ -169,11 +198,13 @@
           <p class="muted" id="sites-context"></p></div>
         <input id="site-search" type="search" placeholder="搜尋網站或航空公司" aria-label="搜尋網站或航空公司">
       </div>
-      <div id="categories" role="group" aria-label="網站分類"></div>
+      <div class="site-controls"><div id="categories" role="group" aria-label="網站分類"></div>
+        <label class="check"><input type="checkbox" id="priced-only">只看同日有報價</label>
+      </div>
       <div id="sites"></div>
       <p id="no-sites" class="muted" hidden>沒有符合的網站，試試其他關鍵字或分類。</p>
       <button type="button" id="more-sites" class="more" hidden></button>
-      <p class="table-note">外站票價需自行記錄。請在訂票前確認行程、人數、艙等和含稅總價。</p>
+      <p class="table-note">只有查詢連結的網站可按「記錄」補登報價。請在訂票前確認行程、人數、艙等和含稅總價。</p>
     </section>
     <footer>FareScope · 票價與座位隨時可能變動，付款前請確認含稅總價、行李與改退票規則。<a href="./demo.html#api-title">連線診斷</a></footer>
     </div>

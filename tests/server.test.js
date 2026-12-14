@@ -13,7 +13,7 @@ const trip = {
 };
 
 // Exercise Node's real request/response parser without opening a listening port.
-function request(server, path, body, type = "application/json") {
+function request(server, path, body, type = "application/json", origin) {
   const input = new PassThrough();
   const output = new PassThrough();
   const client = Duplex.from({ writable: input, readable: output });
@@ -21,7 +21,7 @@ function request(server, path, body, type = "application/json") {
   return new Promise((resolve, reject) => {
     const req = http.request({
       path, method: body === undefined ? "GET" : "POST", createConnection: () => client,
-      headers: { "Content-Type": type, Connection: "close" }
+      headers: { ...(origin ? { Origin: origin } : {}), "Content-Type": type, Connection: "close" }
     }, res => {
       let text = "";
       res.setEncoding("utf8");
@@ -82,6 +82,7 @@ test("public route cache shares in-flight requests across dates, isolates routes
       return new Response(`name="trip_mode" value="roundtrip" checked 人數：1 人 共 0 筆
         出發：${params.get("origin")} 目的地：${params.get("destination")}`);
     }
+    if (!url.includes("soar.com.tw")) return new Response("");
     const pair = url.split("/").at(-1);
     calls.push(pair);
     return new Response(soarPage().replace("tpe-nrt", pair));
@@ -113,6 +114,7 @@ test("public cache isolates cabin changes and GoCarry group size while sharing i
       calls.push(adults);
       return new Response(`name="trip_mode" value="roundtrip" checked 人數：${adults} 人 共 0 筆 出發：TPE 目的地：DMK`);
     }
+    if (!url.includes("soar.com.tw")) return new Response("");
     calls.push("route");
     return new Response(soarPage().replace("tpe-nrt", "tpe-dmk"));
   });
@@ -144,12 +146,14 @@ test("one unreadable public source preserves the other fares and allows immediat
     }
     if (url.includes("farethai")) return new Response("查價時間：2095/11/22 13:45（台灣時間）· TPE → NRT 來回 · 新台幣");
     if (url.includes("gocarry")) return new Response("unavailable", { status: 503 });
+    if (!url.includes("soar.com.tw")) return new Response("");
     return new Response(++attempts === 1 ? "incomplete page" : soarPage());
   } });
   const response = await request(server, "/api/public", trip);
   assert.equal(response.status, 200);
   const first = JSON.parse(response.text);
-  assert.deepEqual(first.sources.map(x => x.status), ["ok", "empty", "error", "error"]);
+  assert.equal(first.sources.length, 10);
+  assert.deepEqual(first.sources.filter(x => ["中華航空", "FareThai", "SOAR 旅行情報", "GoCarry"].includes(x.name)).map(x => x.status), ["ok", "empty", "error", "error"]);
   assert.deepEqual(first.offers.map(x => x.price), [14500]);
   const retry = JSON.parse((await request(server, "/api/public", trip)).text);
   assert.deepEqual(retry.offers.map(x => x.price), [14500, 9480]);
@@ -252,4 +256,33 @@ test("local website serves the chart, hero and airline icons offline with matchi
     assert.equal(result.headers["content-type"].split(";")[0],mime);
     if (mime.startsWith("image/")) assert.match(result.headers["cache-control"], /max-age=/);
   }
+});
+
+test("live sites validate both dates, party, direct flights and cabin before showing a total", async () => {
+  const origin = "https://aboao.github.io";
+  const query = { ...trip, cabin: "economy", adults: 2, direct: true };
+  let calls = 0;
+  const exact = async q => {
+    calls++;
+    assert.deepEqual(q, query);
+    const one = { ...q, seller: "山富旅遊", cabin: "經濟艙", stops: 0, price: 55420 };
+    return { offers: [one, { ...one, departure: "2095-12-31" }, { ...one, stops: null },
+      { ...one, adults: 1 }, { ...one, returnDate: "2096-02-03" }, { ...one, cabin: "頭等艙" }],
+      sources: [{ name: "山富旅遊", count: 6, status: "ok" }] };
+  };
+  const server = createServer({ env: { SKYSCANNER_API_KEY: "unit-test" }, exact, portal: exact });
+  const page = await request(server, "/");
+  assert.match(page.text, /data-providers="public,exact,portal,skyscanner"/);
+  for (const id of ["exact", "portal"]) {
+    const data = await request(server, "/api/" + id, query, "application/json", origin);
+    assert.equal(data.headers["access-control-allow-origin"], origin);
+    const result = JSON.parse(data.text);
+    assert.equal(result.offers.length, 1);
+    assert.equal(result.offers[0].price, 55420);
+    assert.equal(result.offers[0].kind, id);
+    assert.equal(result.sources[0].name, "山富旅遊");
+  }
+  assert.equal((await request(server, "/api/skyscanner", query, "application/json", origin)).status, 403);
+  assert.equal((await request(server, "/api/exact", query, "application/json", "https://example.org")).status, 403);
+  assert.equal(calls, 2);
 });

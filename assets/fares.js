@@ -5,8 +5,9 @@
     economy: "經濟艙", premium_economy: "豪華經濟艙", business: "商務艙", first: "頭等艙"
   });
   const maxAdults = 9;
+  const taipei = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei" });
   function today(date = new Date()) {
-    return date.toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+    return taipei.format(date);
   }
 
   function validDate(value) {
@@ -26,7 +27,7 @@
     if (typeof query.direct !== "boolean") return "請確認直飛條件。";
     const { adults = 1, cabin = "economy" } = query;
     if (!Number.isInteger(adults) || adults < 1 || adults > maxAdults) return `請選擇 1 到 ${maxAdults} 位成人。`;
-    if (typeof cabin !== "string" || !Object.hasOwn(cabins, cabin)) return "請選擇有效的艙等。";
+    if (typeof cabin !== "string" || !Object.prototype.hasOwnProperty.call(cabins, cabin)) return "請選擇有效的艙等。";
     return "";
   }
 

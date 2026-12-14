@@ -564,3 +564,31 @@ dialog input,dialog select { font-size:16px }
   html { scroll-behavior:auto }
   *,*::before,*::after { transition:none !important; animation:none !important }
 }
+
+/* Search mode, direct links and per-site status */
+#connection,.site-controls,.quick-links { display:flex; flex-wrap:wrap; align-items:center; gap:5px 16px }
+#connection { justify-content:space-between; padding-top:5px; margin-top:6px; border-top:1px solid var(--line); font-size:13px; color:var(--muted) }
+#connection .text-button { min-height:32px; font-size:13px }
+#connect { max-width:min(520px,94vw) }
+#connect p { color:var(--muted); margin:9px 0 }
+#connect a { display:inline-flex; margin:8px 16px 0 0 }
+#connect h3 { margin-top:22px }
+#local-option { padding:8px 0; font-size:15px }
+.site-controls { margin-bottom:16px; justify-content:space-between }
+.site-controls #categories { margin:0 }
+.site-controls .check { min-height:36px }
+.site.quoted { background:#f4fbfa; border-color:#b6e5dc }
+.site .quoted-price { display:block; color:#04745d; font-size:16px; margin-top:5px }
+.site .status-error { color:#a75320 }
+.quick-links { justify-content:center; margin:12px 0 }
+.quick-links a { white-space:nowrap }
+#progress a { margin-left:10px; display:inline-block }
+#progress { line-height:1.8 }
+.site small { line-height:1.45 }
+#load-error { padding:12px 18px; background:#fffae8; margin:15px 0; border-radius:12px }
+@media(max-width:640px) {
+  #connection { gap:0 6px; font-size:12px }
+  #connection .text-button { font-size:12px }
+  #connection-state { flex:1; min-width:150px }
+  #result-context { white-space:normal; line-height:1.5 }
+}

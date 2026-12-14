@@ -67,12 +67,12 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     const observation = node("small", "ticket-time", observed(item));
     observation.prepend(icon("clock"));
     body.append(source, observation);
-    const note = item.kind === "reference" ? [item.taxes || "稅費待確認", item.details].filter(Boolean).join(" · ") :
+    const note = item.outboundOnly ? "來回參考價。僅確認去程航空，回程待選，價格可能隨搭配變動。" : item.kind === "reference" ? [item.taxes || "稅費待確認", item.details].filter(Boolean).join(" · ") :
       item.kind === "manual" ? "自行記錄的含稅票價" : "請於售票頁確認票價、行李與各航段艙等。";
     body.append(node("small", "ticket-note", note));
 
     const action = item.url
-      ? link(item.url, item.kind === "reference" ? "查看票價來源" : item.kind === "skyscanner" ? "前往訂票" : "前往 Google 航班")
+      ? link(item.url, item.kind === "reference" ? "查看票價來源" : item.kind === "skyscanner" ? "前往訂票" : item.kind === "serpapi" ? "前往 Google 航班" : "前往" + item.seller)
       : button("編輯記錄", () => { if (dialog.open) dialog.close(); openQuote(item.seller, item); });
     action.className = "button ticket-action";
     body.append(action);
@@ -103,7 +103,8 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
   }
 
   function chartRow(row, index) {
-    const title = row.name;
+    const outbound = by === "airline" && row.offers[0].outboundOnly;
+    const title = outbound ? row.name.replace(/（去程）$/, "") : row.name;
     const choice = button("", () => selectRow(row, true), "chart-row");
     choice.dataset.key = row.key;
     choice.setAttribute("aria-description",
@@ -111,7 +112,8 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     choice.setAttribute("aria-controls", mobile.matches ? "mobile-details" : "ticket");
     const carrier = node("span", "chart-name");
     const name = node("span", "", title);
-    if (row.offers[0].kind === "reference" && row.offers[0].taxes !== "含稅") {
+    if (outbound) name.append(node("small", "", "去程 · 回程待選"));
+    if (["reference","portal"].includes(row.offers[0].kind) && row.offers[0].taxes !== "含稅") {
       name.append(node("small", "", "稅費待確認"));
     }
     carrier.append(logo(row), name);
@@ -152,6 +154,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     selectRow(rows.find(r => r.key === selected) || rows.find(r => !r.delta));
     const info = [];
     if (supplementary) info.push(query.adults > 1 ? "圖表只比較單人參考價，未確認多人同價座位。" : "來源未註明艙等，僅供參考。");
+    if (data.some(x => x.outboundOnly)) info.push("標示「去程」的來回報價只確認去程航空，回程待選。");
     if (unassigned && count) info.push(unassigned + " 筆未標明航空公司，詳見下方明細。");
     if (!count) info.push("未取得航空公司名稱，依售票來源比較。");
     if (by === "airline" && rows.some(r => r.mixed)) info.push("多家航空聯程分開列示。");
@@ -179,7 +182,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
 
   return (data, q, extra, reset) => {
     if (dialog.open && (reset || supplementary !== extra || !data.length)) dialog.close();
-    const canFilter = extra && data.some(x => x.taxes === "含稅") && data.some(x => x.taxes !== "含稅");
+    const canFilter = data.some(x => x.taxes === "含稅") && data.some(x => x.taxes !== "含稅");
     $("tax-option").hidden = !canFilter;
     if (reset || supplementary !== extra || !canFilter) tax.checked = false;
     if (reset || supplementary !== extra) { selected = null; by = "airline"; }

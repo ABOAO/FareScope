@@ -49,7 +49,8 @@
     const keys = [...members.keys()].sort();
     const first = members.get(keys[0]);
     return {
-      key: JSON.stringify(keys), name: keys.map(k => members.get(k).name).join("＋"),
+      key: (offer.outboundOnly ? "outbound-" : "") + JSON.stringify(keys),
+      name: keys.map(k => members.get(k).name).join("＋") + (offer.outboundOnly ? "（去程）" : ""),
       code: keys.length === 1 ? first.code : null, mixed: keys.length > 1
     };
   }
@@ -74,7 +75,7 @@
       row.price = row.offers[0].price;
     }
     rows.sort((a,b) => a.price - b.price || a.name.localeCompare(b.name, "zh-TW"));
-    const min = rows[0]?.price, max = rows.at(-1)?.price;
+    const min = rows[0]?.price, max = rows[rows.length - 1]?.price;
     for (const row of rows) {
       row.delta = Math.round((row.price - min) * 100) / 100;
       row.percent = row.price / max * 100;
