@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="FareScope 機票比價雷達：台北到美國的日期篩選、票價圖表與 Excel 匯出示範。所有價格均為虛構 DEMO 資料，非即時報價。">
+  <title>FareScope｜機票比價雷達 · DEMO</title>
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">TAIPEI ⇄ UNITED STATES · FARESCOPE DEMO</div>
+      <h1>FareScope<br>機票比價雷達 <span class="badge">DEMO</span></h1>
+      <p class="intro muted">台北出發，用日期、目的地與直飛條件縮小候選，再透過圖表、排序與 Excel 比較。此版本使用固定 DEMO 資料，並提供獨立的 API 連線診斷。</p>
+    </header>
+
+    <aside class="notice" aria-label="示範資料聲明">
+      <strong>所有票價、賣家與行程都是虛構示範，不能用來訂票。</strong>
+      下方 6 筆 DEMO 是固定資料。修改日期只會篩選這些資料，不會產生或抓取即時票價。API 連線測試也不會把回應混入比價結果。
+    </aside>
+
+    <section class="panel" aria-labelledby="filter-title">
+      <div class="section-head">
+        <div><h2 id="filter-title">查詢條件</h2><p class="muted">台北出發（TPE／TSA）・1 位成人・經濟艙・來回示範金額</p></div>
+        <button class="button secondary small" id="reset-filters" type="button">還原示範條件</button>
+      </div>
+      <form id="filters-form">
+        <div class="filters">
+          <div class="field"><label for="departure-date">去程日期</label><input id="departure-date" name="departure" type="date" value="2027-03-01" required></div>
+          <div class="field"><label for="return-date">回程日期</label><input id="return-date" name="return" type="date" value="2027-03-15" required></div>
+          <div class="field"><label for="destination">美國目的地</label><select id="destination" name="destination"><option value="ALL">全部示範機場</option value="LAX">洛杉磯 LAX</option><option value="SFO">舊金山 SFO</option><option value="SEA">西雅圖 SEA</option></select></div>
+          <div class="field"><label for="sort-order">排序方式</label><select id="sort-order" name="sort"><option value="price-asc">示範金額：低 → 高</option><option value="price-desc">示範金額：高 → 低</option><option value="duration-asc">去程時長：短 → 長</option><option value="duration-desc">去程時長：長 → 短</option></select></div>
+        </div>
+        <div class="filter-footer">
+          <label class="check" for="direct-only"><input id="direct-only" name="direct" type="checkbox">僅顯示直飛示範</label>
+          <span class="muted" style="font-size:14px">條件改動後立即更新，不會發出網路請求。</span>
+        </div>
+        <p class="error-text" id="filter-error" role="status"></p>
+      </form>
+    </section>
+
+    <div class="summary" aria-live="polite" aria-atomic="true">
+      <div class="metric"><span class="metric-label">符合條件的 DEMO</span><span class="metric-value" id="result-count">6 筆</span><span class="metric-note">固定資料共 6 筆</span></div>
+      <div class="metric"><span class="metric-label">最低示範金額</span><span class="metric-value" id="min-price">—</span><span class="metric-note">TWD／成人來回，非實價</span></div>
+      <div class="metric"><span class="metric-label">最短去程示範</span><span class="metric-value" id="min-duration">—</span><span class="metric-note">不代表真實航班時刻</span></div>
+    </div>
+
+    <section class="panel" aria-labelledby="results-title">
+      <div class="section-head">
+        <div><h2 id="results-title">示範比價結果</h2><p class="muted" id="result-context">2027-03-01 → 2027-03-15</p></div>
+        <button class="button" id="export-xlsx" type="button">下載 DEMO Excel（.xlsx）</button>
+      </div>
+      <div class="results-layout">
+        <div>
+          <div class="table-wrap">
+            <table aria-label="虛構機票比價結果">
+              <thead><tr><th scope="col">虛構賣家／行程</th><th scope="col">來回示範金額</th><th scope="col">去程時長</th><th scope="col">中停</th></tr></thead>
+              <tbody id="results-body"></tbody>
+            </table>
+          </div>
+          <p class="table-note">OTA A／B／C 為虛構名稱。圖表與表格使用同一份篩選結果；只涵蓋此頁 3 個示範目的地，沒有查遍美國機場。</p>
+        </div>
+        <div class="chart-box" aria-labelledby="chart-title">
+          <h3 id="chart-title">示範金額比較 <span class="badge">DEMO</span></h3>
+          <p class="muted">長條從 0 起算，以目前最高示範金額為上限；數值均為 TWD。</p>
+          <div class="chart-bars" id="price-chart"></div>
+        </div>
+      </div>
+      <p class="download-message" id="export-message" role="status"></p>
+      <p class="meta-line">Excel 含「示範比價」與「查詢條件」兩個工作表，匯出目前篩選結果。金額為數字儲存，文字以文字儲存，不會當成 Excel 公式。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="api-title">
+      <div class="section-head"><div><h2 id="api-title">API 連線測試</h2><p class="muted">只在點擊時測試固定官方端點。連線成功與取得可用機票票價是不同結果。</p></div></div>
+      <div class="api-grid">
+        <article class="api-card">
+          <h3>1. Travelpayouts 機場資料</h3>
+          <p class="muted">公開機場 metadata，測試是否可由此頁讀取 JSON。成功只代表機場資料可讀，不代表機票 API 已串接。</p>
+          <button class="button secondary" type="button" id="test-airports">測試機場資料 GET</button>
+          <div class="api-status" id="airports-status" role="status">尚未測試。頁面載入時不會呼叫此 API。</div>
+          <dl class="diagnostics" id="airports-diagnostics"></dl>
+          <details><summary>查看固定端點</summary><code class="endpoint" id="airports-endpoint"></code></details>
+        </article>
+        <article class="api-card">
+          <h3>2. Travelpayouts 價格端點</h3>
+          <p class="muted">此端點需要授權；本次不提供 Token。僅觀察可讀的 HTTP 回應與錯誤，不以此取得正式報價。</p>
+          <button class="button secondary" type="button" id="test-prices">測試價格端點 GET（無 Token）</button>
+          <div class="api-status" id="prices-status" role="status">尚未測試。測試路線固定 TPE ⇄ LAX，日期固定 2027-03-01／03-15。</div>
+          <dl class="diagnostics" id="prices-diagnostics"></dl>
+          <details><summary>查看固定端點</summary><code class="endpoint" id="prices-endpoint"></code></details>
+        </article>
+      </div>
+      <div class="api-info">
+        每次點擊僅發出一次 <code>fetch</code>，使用 GET、正常 CORS 模式、<code>credentials: omit</code>，不送 API 金鑰或 Cookie，8 秒逾時，不自動重試或更換端點。此頁不呼叫 Skyscanner。<br>
+        若顯示「Failed to fetch」，瀏覽器沒有提供足夠資訊判斷原因；可能涉及 CORS、網路、DNS 或其他限制，不能直接認定是 CORS。
+      </div>
+      <div class="bottom-actions">
+        <p>目前頁面 Origin：<code id="page-origin"></code><br>診斷僅暫存在此頁記憶體，重新整理後清除；不使用 localStorage。</p>
+        <button class="button secondary" id="download-diagnostics" type="button">下載診斷 JSON</button>
+      </div>
+      <p class="download-message" id="diagnostic-message" role="status"></p>
+    </section>
+    <footer>FareScope 目前為純前端示範版，尚未建立後端或接入正式票價來源。所有示範結果與匯出檔都會保留 DEMO 標記。</footer>
+    <noscript><p class="notice">請開啟 JavaScript，以使用篩選、匯出與手動 API 連線測試。</p></noscript>
+  </main>
+  <script src="./assets/app.js" defer></script>
+</body>
+</html>

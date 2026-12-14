@@ -1,0 +1,12 @@
+{
+  "name": "farescope",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FareScope｜機票比價雷達：純前端視覺化與 Excel 匯出原型",
+  "scripts": {
+    "check": "node --check assets/app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "title": "機票比價前端 API 連線診斷",
+  "notice": "DEMO：所有賣家、行程與金額皆為虛構示範，非即時票價，不能用於訂票。",
+  "generatedAt": "2026-12-14T14:32:08.617Z",
+  "origin": "http://127.0.0.1:4173",
+  "comparisonData": "六筆固定 DEMO，與 API 測試結果獨立",
+  "requestPolicy": {
+    "automaticRequests": false,
+    "retries": 0,
+    "credentials": "omit",
+    "tokens": false,
+    "timeoutMs": 8000,
+    "skyscannerRequests": false
+  },
+  "endpoints": {
+    "airports": "https://api.travelpayouts.com/data/en/airports.json",
+    "prices": "https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=TPE&destination=LAX&departure_at=2027-03-01&return_at=2027-03-15&one_way=false&currency=usd&limit=1&page=1"
+  },
+  "runs": [
+    {
+      "kind": "prices",
+      "endpoint": "https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=TPE&destination=LAX&departure_at=2027-03-01&return_at=2027-03-15&one_way=false&currency=usd&limit=1&page=1",
+      "method": "GET",
+      "credentials": "omit",
+      "mode": "cors",
+      "redirect": "error",
+      "tokenProvided": false,
+      "cookiesSent": false,
+      "timeoutMs": 8000,
+      "origin": "http://127.0.0.1:4173",
+      "startedAt": "2026-12-14T14:31:46.600Z",
+      "finishedAt": "2026-12-14T14:31:47.732Z",
+      "durationMs": 1132,
+      "status": null,
+      "responseType": null,
+      "contentType": null,
+      "isJson": null,
+      "jsonKind": null,
+      "itemCount": null,
+      "error": {
+        "name": "TypeError",
+        "message": "Failed to fetch"
+      },
+      "parseError": null,
+      "conclusion": "瀏覽器未提供可讀的 HTTP 回應。可能是 CORS、網路、DNS 或其他限制，無法僅由此錯誤判定原因。"
+    },
+    {
+      "kind": "airports",
+      "endpoint": "https://api.travelpayouts.com/data/en/airports.json",
+      "method": "GET",
+      "credentials": "omit",
+      "mode": "cors",
+      "redirect": "error",
+      "tokenProvided": false,
+      "cookiesSent": false,
+      "timeoutMs": 8000,
+      "origin": "http://127.0.0.1:4173",
+      "startedAt": "2026-12-14T14:31:46.335Z",
+      "finishedAt": "2026-12-14T14:31:48.573Z",
+      "durationMs": 2238,
+      "status": 200,
+      "responseType": "cors",
+      "contentType": "application/json",
+      "isJson": true,
+      "jsonKind": "array",
+      "itemCount": 10379,
+      "error": null,
+      "parseError": null,
+      "conclusion": "機場資料可讀；這是機場 metadata，不是機票票價。"
+    }
+  ]
+}

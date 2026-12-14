@@ -1,0 +1,13 @@
+{
+  "test_kind": "supplementary_server_http_check_not_browser_cors",
+  "endpoint": "https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=TPE&destination=LAX&departure_at=2027-03-01&return_at=2027-03-15&one_way=false&currency=usd&limit=1&page=1",
+  "method": "GET",
+  "authentication": "none",
+  "status": 401,
+  "body": "Unauthorized",
+  "response_date": "2026-12-14T14:26:51Z",
+  "content_type": "text/plain; charset=utf-8",
+  "access_control_allow_origin_observed": false,
+  "live_prices_received": false,
+  "interpretation": "This unauthenticated response does not validate authenticated access or GitHub Pages CORS."
+}
