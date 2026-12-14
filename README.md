@@ -1,86 +1,53 @@
 # FareScope｜機票比價雷達
 
-查機票、看懂票價、整理成表。
+可查 1 至 9 位成人的來回票價，支援經濟艙、豪華經濟艙、商務艙和頭等艙。比較金額為新台幣全體總價，多人時另列平均每人金額。目前只支援成人。
 
-FareScope 是一個可部署至 GitHub Pages 的純前端機票比較原型。目標是依日期及機場比較票價，以表格與圖表呈現，並將結果匯出為 Excel。
+出發和抵達都能搜尋[台灣 19 座（含 2 座非一般客運）、美國 50 州與華盛頓特區 2,036 座、美屬地 25 座機場](docs/airports.md)，另保留 66 個其他國家或地區的航點。可輸入 IATA 三碼、已收錄的 ICAO 四碼、城市、州名或機場名稱，選擇「美國」可再按州篩選。台美資料有定期航班標記，收錄不保證一般旅客可搭乘或指定日期有票。未收錄的機場可在「全部」輸入自訂三碼。
 
-> **目前版本：v0.1.0 DEMO。** 6 筆票價、賣家和行程均為虛構示範，不可用於訂票。尚未接入 Trip.com 或其他正式票價來源；API 連線測試不會把回應混入比價結果。
+## 本機查票
 
-## 已完成
-
-- 繁體中文介面，台北 TPE／TSA 出發。
-- 去程／回程日期、LAX／SFO／SEA 示範目的地與直飛篩選。
-- 價格與去程時長排序，價格長條圖同步更新。
-- 瀏覽器直接產生 `.xlsx`，含「示範比價」「查詢條件」兩個工作表，金額儲存為數字。
-- 匯出目前篩選結果，空結果時停用匯出。
-- 手動測試官方機場資料及未帶 Token 的價格端點，下載診斷 JSON。
-- HTML、CSS、JavaScript 分開維護，無外部套件、無應用程式後端、無資料庫、無 localStorage。
-
-## 直接試用
-
-下載本專案後，開啟 `index.html`，保留旁邊的 `assets` 資料夾即可操作。
-
-固定示範資料的日期為 **2027-03-01 去程、2027-03-15 回程**。改成其他日期會顯示沒有符合的示範資料，不會產生真實報價。
-
-若要用本機 HTTP 測試：
+使用 Node.js 20.12 以上，不需要安裝套件。於專案目錄執行
 
 ```bash
-git clone https://github.com/ABOAO/FareScope.git
-cd FareScope
-python3 -m http.server 4173
+npm start
 ```
 
-在瀏覽器開啟 `http://localhost:4173`。只有手動點擊 API 測試按鈕才會發出外部請求；載入頁面、調整條件與匯出都在本機瀏覽器處理。
+開啟 [本機 FareScope](http://127.0.0.1:4173/)，選擇機場、去回程日期、成人人數及艙等，按「查詢票價」。啟動時只監聽本機。想改用其他連接埠時可執行 `PORT=4174 npm start`。
 
-## GitHub Pages 發佈
+1. 按「查詢票價」會向已啟用且支援該航線的來源查詢。展開表單下方的來源資訊即可確認各站狀態。
+2. 「同日期比價」按機場、日期、成人人數和艙等配對。僅有單人票價時另列多人預算試算，艙等未註明的資料只在經濟艙查詢中另列。兩者皆不參與排名或匯出。「去回程都直飛」會排除未能確認中停情況的參考價。結果可依金額、去程時長與資料來源整理。
+3. 若願意改日期，可在「其他日期的來回參考價」按「套用日期」。套用後會重新篩選已讀取的資料並更新外站連結，需再次按下查詢才會連線。
+4. 「到各站查票」可在新分頁開啟旅行社或航空公司。按站名旁的「記錄」，貼上含 NT$ 或 TWD 的文字並選擇正確的成人來回含稅總價。自行記錄只在目前分頁保留，重新整理會清除。
+5. Excel 下載包含目前篩選出的公開參考價及自行記錄，列出成人人數、艙等、全體總價、平均每人金額，另有查詢條件工作表。合作 API 報價只供頁內比價及前往訂票，未納入匯出。
 
-本專案採最簡單的 **main 分支根目錄靜態發佈**，不需要 build、API Key 或部署服務。
+## 可以查到哪些價格
 
-1. 開啟 [Settings → Pages](https://github.com/ABOAO/FareScope/settings/pages)。
-2. 在 **Build and deployment → Source** 選擇 **Deploy from a branch**。
-3. Branch 選擇 **main**，資料夾選擇 **/(root)**，按 **Save**。
-4. 等待 GitHub 的 Pages 部署完成，以設定頁顯示的網站網址為準。
+| 模式 | 涵蓋範圍 | 限制 |
+|---|---|---|
+| 免金鑰公開參考價 | [中華航空與 FareThai](docs/public-fares.md)、[SOAR 旅行情報](https://soar.com.tw/routes)、[GoCarry](docs/gocarry.md) | 航線頁及近期查價紀錄，不能保證即時有位。四站合計收錄 237 組台灣出發機場，未逐條驗證 |
+| 合作查價 | [Skyscanner](docs/skyscanner.md) 的售票商報價、[SerpApi 取得的 Google 航班](docs/serpapi.md) 單組行程賣家比價 | 要有對應服務的金鑰。賣家依實際上游結果而定，未用正式金鑰實測 |
+| [查票網站](docs/sites.md) | 13 家台灣旅行社、8 個國際訂票網站、11 個比價平台、35 家航空公司 | 外站需自行確認票價。桃園到洛杉磯有 14 站能傳成人數及艙等，反向有 13 站。每個入口均標示可傳條件 |
 
-預期網站網址為 `https://aboao.github.io/FareScope/`；這個網址只有啟用並成功部署後才可使用。所有資源都使用相對路徑，可支援 `/FareScope/` 子路徑。根目錄 `.nojekyll` 讓頁面以靜態檔案發佈。
+公開來源涵蓋桃園、松山、高雄和台中出發的部分航線。從美國、其他台灣機場出發或自訂目的地時仍可使用查票入口、記錄及有設定的合作服務。GoCarry 和 Skyscanner API 最多支援 8 位成人。Skyscanner 部分航段可能沒有獨立艙等資訊，付款前請確認各航段艙等、行李、稅費及座位。
 
-之後更新 `main` 時，GitHub Pages 會依所選發佈來源更新網站。`.github/workflows/check.yml` 負責 JavaScript 語法檢查，不用來執行機票查詢。
+### 啟用合作查價
 
-官方設定說明：[Configuring a publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+將 `.env.example` 複製為未納入版控的 `.env`，在伺服器上填入已取得的 `SKYSCANNER_API_KEY` 或 `SERPAPI_KEY` 後重啟。兩者獨立，未填的服務不會呼叫。SerpApi 每次查詢最多使用三次請求。請確認合作用途與用量，勿把密鑰放入 HTML、前端 JS 或公開儲存庫。
 
-## 專案結構
+[Trip.com 開發者平台](https://developers.trip.com/)要求指派帳號，[東南旅遊開放平台](https://open.settour.com.tw/)有合作申請及審核流程。目前這兩站和其他未提供直接查價介面的站點可由官網入口查詢，沒有宣稱取得它們全部的即時價格。
 
-| 路徑 | 用途 |
-|---|---|
-| `index.html` | 頁面與無障礙表單結構 |
-| `assets/styles.css` | 響應式版面、表格與長條圖樣式 |
-| `assets/app.js` | DEMO、篩選排序、原生 XLSX、API 診斷 |
-| `docs/architecture.md` | 架構、資料來源與下一步 |
-| `docs/verification.md` | 已完成與尚未完成的驗證 |
-| `docs/evidence/` | 2026-12-14 初始原型的實測 JSON |
-| `.github/workflows/check.yml` | 每次 push／pull request 的語法檢查 |
+## 靜態網站與原型
+
+直接開啟 `index.html` 或用 GitHub Pages 發佈根目錄，保留 `assets/` 與 `demo.html` 即可使用。靜態頁只提供 11 條熱門航線的少量節錄、查票連結、記錄及匯出。超過 7 天的節錄和已過去的出發日會自動隱藏。需要重新讀取公開來源時請使用本機查票模式。
+
+維護者可執行 `npm run snapshot` 手動更新 `assets/reference.js`。只查公開航線，每條優先選一組多站能比較的日期及各來源最低一筆，會保留原始日期與出處。無排程，沒有自動發佈。公開部署前請確認各來源適用條件。
+
+原來 6 筆固定虛構行程、示範圖表、DEMO Excel 及手動 API 連線診斷移至 [demo.html](demo.html)，不會混入首頁。
 
 ## 開發檢查
-
-需 Node.js，無須 `npm install`：
 
 ```bash
 npm run check
 ```
 
-## 真實票價串接狀態
-
-| 來源 | 本版本狀態 |
-|---|---|
-| DEMO | 固定 6 筆，明確標示虛構 |
-| Travelpayouts 機場資料 | 提供手動 GET 診斷；原型曾成功取得 JSON，與票價不同 |
-| Travelpayouts 價格資料 | 提供無 Token 的診斷；未取得票價 |
-| Trip.com、Skyscanner、Duffel 等 | 尚未串接，需要各來源授權與適合的呼叫方式 |
-
-完整限制與來源見 [架構文件](docs/architecture.md)。本機、`file://` 和 `github.io` 是不同 Origin；一個環境的跨站測試結果不能直接當成另一個環境已通過。
-
-## 下一步
-
-1. 確認實際可取得授權、允許比價整理用途的資料來源。
-2. 對需要保密金鑰或伺服器呼叫的來源，加入按需執行的無狀態 API；不用建立資料庫。
-3. 統一來回含稅金額、人數、幣別、行李、艙等、轉機、報價時間等欄位後再比較。
-4. 若維持完全純前端，可再加入使用者自行匯入 CSV／JSON 的整理模式；此功能尚未實作。
+包含 JavaScript 語法與離線測試。詳見[架構與來源](docs/architecture.md)、[網站清單與驗證範圍](docs/sites.md)和[實測紀錄](docs/verification.md)。

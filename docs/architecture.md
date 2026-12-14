@@ -1,52 +1,45 @@
-# FareScope 架構與票價來源
+# FareScope v0.3 查價架構
 
-## v0.1.0：純前端
+## 查詢路徑
 
-GitHub Pages 提供 `index.html`、CSS 與 JavaScript。瀏覽器依固定 DEMO 資料進行篩選、排序與畫圖；Excel 由瀏覽器的 Blob 直接下載至使用者電腦。
+靜態入口 `index.html` 只依賴同目錄的 `assets/`。直接開檔及 GitHub Pages 都能讀取日期標記的節錄、組合站外查詢連結、記錄及匯出。原始示範與 Travelpayouts 診斷保留於 `demo.html`。兩頁共用樣式及 `assets/workbook.js` 的 OOXML 產生器。
 
-- 不需要應用程式後端、資料庫或外部 JavaScript 套件。
-- 查詢條件與 API 診斷只留在目前頁面記憶體，重新整理後重置。
-- 匯出是使用者主動下載檔案；沒有建立雲端歷史票價庫。
-- API 診斷只在使用者點擊時執行，固定端點、單次 GET、8 秒 timeout、正常 CORS、`credentials: omit`、無 Token、不重試。
-- DEMO 與 API 診斷分離；讀到機場資料不代表取得票價。
+`npm start` 從 `server/index.js` 啟動本機 Node 服務。伺服器傳回首頁時只填入已啟用的來源名稱，金鑰留在伺服器。只對外提供兩個 HTML、靜態資源與固定的查價端點。本機服務未實作公開帳號系統及額度管制，上線營運時需另規劃。
 
-## 目前 DEMO 的範圍
+按下查詢才會向已啟用的同源端點送出 JSON POST。篩選與排序都在瀏覽器處理。更改機場、日期、成人數、艙等或直飛條件會中止先前的前端查詢並移除舊 API 結果。航線、成人數和艙等不變時可以重篩已取得的公開資料。用戶貼上的官網文字和自行記錄的金額不會上傳。
 
-6 筆虛構來回行程，日期為 2027-03-01／2027-03-15，出發 TPE／TSA、目的地 LAX／SFO／SEA。金額是每位成人經濟艙來回的虛構 TWD 數字，時長欄只有虛構去程時間。
+```json
+{"origin":"TPE","destination":"LAX","departure":"2027-01-01","returnDate":"2027-01-05","direct":false,"adults":3,"cabin":"business"}
+```
 
-這不是「台北到所有美國機場」的完整搜尋，沒有真實可購買報價、行李政策、航班號碼或訂位功能。
+`assets/fares.js` 由瀏覽器與伺服器共同使用。輸入需為不同的三碼機場代碼、有效的 ISO 日曆日期與布林值。台灣當日之前的去程與早於去程的回程會遭拒。三碼格式正確不代表該機場有航班。`adults` 接受 1 至 9 的整數，`cabin` 接受 `economy`、`premium_economy`、`business`、`first`。相容舊版請求，缺少這兩個欄位時採用 1 位成人、經濟艙。
 
-## 官方來源查核（2026-12-14）
+`assets/places.js` 建立[機場目錄](airports.md)與中文別名的搜尋索引，`assets/picker.js` 負責選擇、對調與分批顯示。選單傳出實際機場代碼，只有需要城市碼的外站連結才轉換對應值。
 
-| 來源 | 目前可確認事項 | 下一步 |
+| 端點 | 取得方式 | 資料範圍 |
 |---|---|---|
-| [Travelpayouts Data API](https://support.travelpayouts.com/hc/en-us/articles/203956163-Aviasales-Data-API) | 價格 API 需要 Token；資料是近期搜尋快取，不能當成已確認可購買的即時報價 | 確認帳號授權、用途與 browser/server 呼叫方式 |
-| [公開機場參考資料](https://support.travelpayouts.com/hc/en-us/articles/360018907280-Flight-data-by-Aviasales) | 機場／城市等 JSON，可能包含交通站點或停用項目 | 正式使用時檢查 iata_type、flightable 等欄位 |
-| [Skyscanner FAQ](https://developers.skyscanner.net/docs/faqs) | 明確不支援 CORS；一般 Flights API 用途與導購有關，單純價格資料另洽 Data Products | 確認符合用途的合作產品，不能直接由 Pages 跨站 fetch |
-| [Duffel 前端限制](https://help.duffel.com/hc/en-gb/articles/4504698704530-Can-I-use-the-Duffel-API-directly-from-my-frontend-application-or-mobile-app) | 官方禁止 frontend 直接呼叫，要求後端保護 Token | 取得授權後使用無狀態 API |
-| [Trip.com Developers](https://developers.trip.com/) | 有 Flights 入口，進一步資料需以 Trip.com 指派帳號登入 | 尚無正式授權，未完成介接驗證 |
+| `/api/public` | 免金鑰 HTTPS 查詢，最多同時讀取四站 | 回傳各來源狀態、讀取時間及同航線已刊登的來回價格，可能含其他日期 |
+| `/api/skyscanner` | [Flights Live Prices](skyscanner.md) 建立查詢並輪詢 | 逐筆列出單一訂票連結涵蓋去回程的售票商方案 |
+| `/api/serpapi` | [Google 航班第三方服務](serpapi.md) | 最多三次請求取得一組來回航班的各售票商價格，不保證全面覆蓋 |
 
-未帶 Token 得到 401，不能推論正式授權後一定不能用。`Failed to fetch` 也不足以單獨確定 CORS 根因。尚未找到可直接滿足所有主要 OTA 的免金鑰前端方案，不代表所有供應商都不存在此類產品。
+## 公開票價
 
-## 正式查價的最小擴充
+`server/references.js` 併行讀取航線頁及 GoCarry 搜尋結果。前者按兩端機場與艙等，後者再加上成人數、去回日期和直飛條件，分別在記憶體暫存 10 分鐘，各自最多 64 組。相同查詢共用進行中的請求。來源逾時或格式異常時顯示失敗，其他站成功的資料仍可用。沒有背景排程、資料庫或代理任意網址的功能。
 
-若供應商要求伺服器呼叫，增加一個無狀態查價 API：
+- [中華航空與 FareThai](public-fares.md) 根據公開航線清單建立固定網址，逐筆核對實際機場。前者讀取符合所選艙等的來回日曆及公開資料，後者保留原頁查價時間與航空公司。
+- [SOAR 旅行情報](https://soar.com.tw/routes) 使用公開的[指定航線每日含稅來回總價](https://soar.com.tw/routes/tpe-nrt)。目前對應 33 組機場。以表格列出的月日、旅程天數和該列行程連結中的完整日期及夜數交叉檢查，未讀取轉介頁。航線標示可轉機的票不當作直飛，缺少艙等時保留未知。
+- [GoCarry](gocarry.md) 帶入成人數、查詢日期及直飛條件，僅採每張票卡本身的來回日期與原價，略過行李加價估算。附近日期的推薦保留在其他日期區。
 
-1. 前端送出去回日期、出發與目的地、旅客人數、艙等。
-2. API 使用受保護的供應商憑證呼叫已授權來源。
-3. 將報價統一成相同欄位，回傳給瀏覽器。
-4. 瀏覽器負責篩選、比較、圖表與匯出。
+可用下列方式計算公開來源收錄的相異機場組合。這個數字只代表路線對照表的範圍，會隨服務異動。
 
-這個 API 不需要存資料庫。供應商要求的使用限制、顯示規範、快取／匯出許可、額度與費用仍需遵守，代理 API 不會自動取得資料授權。需保密的 Token 不得放入公開 JavaScript、前端環境變數或 repository。
+```bash
+node -e 'console.log(new Set(["public-fares","soar","gocarry"].flatMap(id => require("./server/"+id).routes)).size)'
+```
 
-## 正式報價至少保留的欄位
+## 顯示及匯出
 
-| 類別 | 欄位 |
-|---|---|
-| 比較條件 | 去回日期、出發／目的地、人數、艙等、單程／來回 |
-| 金額 | 原始幣別、含稅總價、每人／全體、行李與必要費用是否包含 |
-| 行程 | 航段、當地時間與時區、總飛行時間、轉機次數、是否分開出票 |
-| 來源 | API 來源、售票商、報價時間、有效期限、訂票連結 |
-| 可信度 | live／cached／demo、缺漏欄位、查詢成功／失敗狀態 |
+`assets/app.js` 只將兩端機場、當地去回日期、成人數及艙等都符合的資料放入同日期比較。合作 API 和手動記錄的價格代表全員總價。公開頁單人價乘上成人數後只供預算試算，未標艙等的票價只在經濟艙查詢時另列。這些試算和未知艙等票價均不納入圖表或 Excel。缺少時長時置於排序末端，直飛篩選只接受中停次數已知為零的行程。參考價和自行記錄有明確標記，同日期仍可能是不同航空公司、不同票種與行李方案。
 
-「不限美國機場」應依資料源能力展開查詢，控制同時請求數與配額。不能以只查 3 個示範機場宣稱已搜尋全美。
+不同日期可按來源比較和套用。原站查價時間與本機讀取時間分別標示「查得」及「讀取」。靜態節錄只保留讀取後 7 天內的未出發行程。查詢時不把靜態節錄與新抓取的資料混用。
+
+官方網站入口與能傳入的條件見[查票網站](sites.md)。開啟官網不會自行產生報價。合作 API 資料僅在頁面中顯示，未納入節錄或試算表。Excel 使用數字型價格與純文字欄位，亦可在無網路狀態下下載。

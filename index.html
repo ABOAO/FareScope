@@ -1,110 +1,164 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-providers="">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="FareScope 機票比價雷達：台北到美國的日期篩選、票價圖表與 Excel 匯出示範。所有價格均為虛構 DEMO 資料，非即時報價。">
-  <title>FareScope｜機票比價雷達 · DEMO</title>
+  <meta name="description" content="FareScope 機票比價雷達，搜尋台灣、美國與其他目的地機場，依人數和艙等比較來回票價並匯出 Excel。">
+  <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
+  <title>FareScope｜機票比價雷達</title>
   <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="stylesheet" href="./assets/search.css">
+  <script defer src="./assets/fares.js"></script>
+  <script defer src="./assets/airports.js"></script>
+  <script defer src="./assets/places.js"></script>
+  <script defer src="./assets/picker.js"></script>
+  <script defer src="./assets/sites.js"></script>
+  <script defer src="./assets/reference.js"></script>
+  <script defer src="./assets/workbook.js"></script>
+  <script defer src="./assets/app.js"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <div class="eyebrow">TAIPEI ⇄ UNITED STATES · FARESCOPE DEMO</div>
-      <h1>FareScope<br>機票比價雷達 <span class="badge">DEMO</span></h1>
-      <p class="intro muted">台北出發，用日期、目的地與直飛條件縮小候選，再透過圖表、排序與 Excel 比較。此版本使用固定 DEMO 資料，並提供獨立的 API 連線診斷。</p>
+  <div class="sky">
+    <header class="shell">
+      <a href="./index.html" class="brand" aria-label="FareScope 首頁">
+        <img src="./assets/mark.svg" width="36" height="36" alt="">FareScope
+      </a>
+      <nav><a href="#websites">查票網站</a><a href="./demo.html">操作示範</a></nav>
     </header>
+    <div class="shell heading">
+      <h1>機票比價雷達</h1>
+      <p id="trip-summary">來回機票・新台幣 TWD</p>
+    </div>
+  </div>
 
-    <aside class="notice" aria-label="示範資料聲明">
-      <strong>所有票價、賣家與行程都是虛構示範，不能用來訂票。</strong>
-      下方 6 筆 DEMO 是固定資料。修改日期只會篩選這些資料，不會產生或抓取即時票價。API 連線測試也不會把回應混入比價結果。
-    </aside>
-
-    <section class="panel" aria-labelledby="filter-title">
-      <div class="section-head">
-        <div><h2 id="filter-title">查詢條件</h2><p class="muted">台北出發（TPE／TSA）・1 位成人・經濟艙・來回示範金額</p></div>
-        <button class="button secondary small" id="reset-filters" type="button">還原示範條件</button>
-      </div>
-      <form id="filters-form">
-        <div class="filters">
-          <div class="field"><label for="departure-date">去程日期</label><input id="departure-date" name="departure" type="date" value="2027-03-01" required></div>
-          <div class="field"><label for="return-date">回程日期</label><input id="return-date" name="return" type="date" value="2027-03-15" required></div>
-          <div class="field"><label for="destination">美國目的地</label><select id="destination" name="destination"><option value="ALL">全部示範機場</option value="LAX">洛杉磯 LAX</option><option value="SFO">舊金山 SFO</option><option value="SEA">西雅圖 SEA</option></select></div>
-          <div class="field"><label for="sort-order">排序方式</label><select id="sort-order" name="sort"><option value="price-asc">示範金額：低 → 高</option><option value="price-desc">示範金額：高 → 低</option><option value="duration-asc">去程時長：短 → 長</option><option value="duration-desc">去程時長：長 → 短</option></select></div>
+  <main class="shell">
+    <section class="panel search" aria-label="查詢條件">
+      <form id="filters-form" novalidate>
+        <div class="fields">
+          <div class="airport-pair">
+            <div class="field"><label for="origin">出發機場</label><button id="origin" class="airport" type="button" aria-haspopup="dialog" aria-controls="picker" value="TPE">TPE</button></div>
+            <button type="button" id="swap" aria-label="對調出發與抵達機場" title="對調機場">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>
+            </button>
+            <div class="field"><label for="destination">抵達機場</label><button id="destination" class="airport" type="button" aria-haspopup="dialog" aria-controls="picker" value="LAX">LAX</button></div>
+          </div>
+          <div class="field"><label for="departure-date">去程日期</label><input id="departure-date" type="date" required></div>
+          <div class="field"><label for="return-date">回程日期</label><input id="return-date" type="date" required></div>
+          <div class="field"><label for="adults">成人人數</label><select id="adults" required></select></div>
+          <div class="field"><label for="cabin">艙等</label><select id="cabin" required></select></div>
+          <label class="check"><input id="direct-only" type="checkbox">去回程都直飛</label>
+          <button class="button" id="search" type="submit"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span id="search-label">查詢票價</span></button>
         </div>
         <div class="filter-footer">
-          <label class="check" for="direct-only"><input id="direct-only" name="direct" type="checkbox">僅顯示直飛示範</label>
-          <span class="muted" style="font-size:14px">條件改動後立即更新，不會發出網路請求。</span>
+          <span class="muted" id="airport-summary"></span>
+          <span class="muted" id="mode"></span>
         </div>
-        <p class="error-text" id="filter-error" role="status"></p>
+        <p class="table-note" id="airport-warning" role="status"></p>
+        <p class="error-text" id="filter-error" role="alert"></p>
       </form>
+      <details class="sources"><summary id="source-summary">查價來源與狀態</summary>
+        <div id="statuses"></div>
+        <p id="source-help"></p>
+      </details>
     </section>
+    <noscript><p class="notice">請開啟 JavaScript 使用查詢與比價功能。</p></noscript>
+    <p role="status" id="progress"></p>
 
-    <div class="summary" aria-live="polite" aria-atomic="true">
-      <div class="metric"><span class="metric-label">符合條件的 DEMO</span><span class="metric-value" id="result-count">6 筆</span><span class="metric-note">固定資料共 6 筆</span></div>
-      <div class="metric"><span class="metric-label">最低示範金額</span><span class="metric-value" id="min-price">—</span><span class="metric-note">TWD／成人來回，非實價</span></div>
-      <div class="metric"><span class="metric-label">最短去程示範</span><span class="metric-value" id="min-duration">—</span><span class="metric-note">不代表真實航班時刻</span></div>
-    </div>
-
-    <section class="panel" aria-labelledby="results-title">
+    <section class="panel" id="results" aria-labelledby="results-title">
       <div class="section-head">
-        <div><h2 id="results-title">示範比價結果</h2><p class="muted" id="result-context">2027-03-01 → 2027-03-15</p></div>
-        <button class="button" id="export-xlsx" type="button">下載 DEMO Excel（.xlsx）</button>
-      </div>
-      <div class="results-layout">
-        <div>
-          <div class="table-wrap">
-            <table aria-label="虛構機票比價結果">
-              <thead><tr><th scope="col">虛構賣家／行程</th><th scope="col">來回示範金額</th><th scope="col">去程時長</th><th scope="col">中停</th></tr></thead>
-              <tbody id="results-body"></tbody>
-            </table>
-          </div>
-          <p class="table-note">OTA A／B／C 為虛構名稱。圖表與表格使用同一份篩選結果；只涵蓋此頁 3 個示範目的地，沒有查遍美國機場。</p>
+        <div><h2 id="results-title">同日期比價</h2><p class="muted" id="result-context"></p></div>
+        <div class="actions">
+          <button type="button" class="button secondary" id="open-quote">＋ 記錄票價</button>
+          <button type="button" class="button secondary" id="export-xlsx" disabled>匯出 Excel</button>
         </div>
-        <div class="chart-box" aria-labelledby="chart-title">
-          <h3 id="chart-title">示範金額比較 <span class="badge">DEMO</span></h3>
-          <p class="muted">長條從 0 起算，以目前最高示範金額為上限；數值均為 TWD。</p>
+      </div>
+      <div class="result-toolbar" id="toolbar" hidden>
+        <strong id="result-count"></strong>
+        <div class="actions">
+          <select aria-label="票價來源" id="kind"><option value="all">全部來源</option><option value="skyscanner">Skyscanner</option><option value="serpapi">Google 航班</option><option value="reference">公開參考價</option><option value="manual">自行記錄</option></select>
+          <select id="sort-order" aria-label="排序方式"><option value="price-asc">價格由低到高</option><option value="price-desc">價格由高到低</option><option value="duration-asc">去程由短到長</option><option value="duration-desc">去程由長到短</option></select>
+        </div>
+      </div>
+      <a id="powered" href="https://www.skyscanner.net/" target="_blank" rel="noopener" hidden><img src="./assets/skyscanner.svg" width="200" height="24" alt="Powered by Skyscanner"></a>
+      <p class="empty" id="empty"></p>
+      <div class="results-layout" id="matching" hidden>
+        <div class="table-wrap">
+          <table aria-label="符合所選機場及日期的來回票價">
+            <thead><tr><th scope="col">賣家或來源</th><th scope="col">全體來回總價</th><th scope="col">航程</th><th scope="col">查看</th></tr></thead>
+            <tbody id="results-body"></tbody>
+          </table>
+          <button type="button" class="more" id="more-results" hidden>顯示更多</button>
+        </div>
+        <div class="chart-box">
+          <h3>各來源最低價</h3>
+          <p class="muted">依目前篩選結果，最多顯示 8 家。</p>
           <div class="chart-bars" id="price-chart"></div>
         </div>
       </div>
+      <div id="supplement" hidden>
+        <h3 id="supplement-title"></h3>
+        <p class="table-note" id="supplement-info"></p>
+        <div id="supplement-list"></div>
+      </div>
+      <p class="table-note" id="result-note"></p>
       <p class="download-message" id="export-message" role="status"></p>
-      <p class="meta-line">Excel 含「示範比價」與「查詢條件」兩個工作表，匯出目前篩選結果。金額為數字儲存，文字以文字儲存，不會當成 Excel 公式。</p>
     </section>
 
-    <section class="panel" aria-labelledby="api-title">
-      <div class="section-head"><div><h2 id="api-title">API 連線測試</h2><p class="muted">只在點擊時測試固定官方端點。連線成功與取得可用機票票價是不同結果。</p></div></div>
-      <div class="api-grid">
-        <article class="api-card">
-          <h3>1. Travelpayouts 機場資料</h3>
-          <p class="muted">公開機場 metadata，測試是否可由此頁讀取 JSON。成功只代表機場資料可讀，不代表機票 API 已串接。</p>
-          <button class="button secondary" type="button" id="test-airports">測試機場資料 GET</button>
-          <div class="api-status" id="airports-status" role="status">尚未測試。頁面載入時不會呼叫此 API。</div>
-          <dl class="diagnostics" id="airports-diagnostics"></dl>
-          <details><summary>查看固定端點</summary><code class="endpoint" id="airports-endpoint"></code></details>
-        </article>
-        <article class="api-card">
-          <h3>2. Travelpayouts 價格端點</h3>
-          <p class="muted">此端點需要授權；本次不提供 Token。僅觀察可讀的 HTTP 回應與錯誤，不以此取得正式報價。</p>
-          <button class="button secondary" type="button" id="test-prices">測試價格端點 GET（無 Token）</button>
-          <div class="api-status" id="prices-status" role="status">尚未測試。測試路線固定 TPE ⇄ LAX，日期固定 2027-03-01／03-15。</div>
-          <dl class="diagnostics" id="prices-diagnostics"></dl>
-          <details><summary>查看固定端點</summary><code class="endpoint" id="prices-endpoint"></code></details>
-        </article>
+    <section id="flexible" aria-labelledby="flex-title" hidden>
+      <div class="section-head">
+        <div><h2 id="flex-title">其他日期的來回參考價</h2><p class="muted" id="flex-note"></p></div>
+        <button class="text-button" type="button" id="more-dates" aria-expanded="false" aria-controls="date-list">查看所有日期</button>
       </div>
-      <div class="api-info">
-        每次點擊僅發出一次 <code>fetch</code>，使用 GET、正常 CORS 模式、<code>credentials: omit</code>，不送 API 金鑰或 Cookie，8 秒逾時，不自動重試或更換端點。此頁不呼叫 Skyscanner。<br>
-        若顯示「Failed to fetch」，瀏覽器沒有提供足夠資訊判斷原因；可能涉及 CORS、網路、DNS 或其他限制，不能直接認定是 CORS。
-      </div>
-      <div class="bottom-actions">
-        <p>目前頁面 Origin：<code id="page-origin"></code><br>診斷僅暫存在此頁記憶體，重新整理後清除；不使用 localStorage。</p>
-        <button class="button secondary" id="download-diagnostics" type="button">下載診斷 JSON</button>
-      </div>
-      <p class="download-message" id="diagnostic-message" role="status"></p>
+      <div id="alternatives"></div>
+      <div id="date-list" hidden></div>
     </section>
-    <footer>FareScope 目前為純前端示範版，尚未建立後端或接入正式票價來源。所有示範結果與匯出檔都會保留 DEMO 標記。</footer>
-    <noscript><p class="notice">請開啟 JavaScript，以使用篩選、匯出與手動 API 連線測試。</p></noscript>
+
+    <section class="panel" id="websites" aria-labelledby="site-title">
+      <div class="section-head">
+        <div><h2 id="site-title">到各站查票 <span id="site-count"></span></h2>
+          <p class="muted" id="sites-context"></p></div>
+        <input id="site-search" type="search" placeholder="搜尋網站或航空公司" aria-label="搜尋網站或航空公司">
+      </div>
+      <div id="categories" role="group" aria-label="網站分類"></div>
+      <div id="sites"></div>
+      <p id="no-sites" class="muted" hidden>沒有符合的網站，試試其他關鍵字或分類。</p>
+      <button type="button" id="more-sites" class="more" hidden></button>
+      <p class="table-note">這裡列的是查詢入口，網站數不等於取得的報價數。標示「手動填寫」的網站需要重新輸入行程。</p>
+    </section>
+    <footer>FareScope · 票價與座位隨時可能變動，付款前請確認含稅總價、行李與改退票規則。<a href="./demo.html#api-title">連線診斷</a></footer>
   </main>
-  <script src="./assets/app.js" defer></script>
+
+  <dialog id="picker" aria-labelledby="picker-title">
+    <div class="picker-head">
+      <h2 id="picker-title">選擇機場</h2>
+      <button type="button" id="picker-close" aria-label="關閉機場選單">×</button>
+    </div>
+    <input type="search" id="airport-search" placeholder="機場代碼、名稱、城市或州" aria-label="搜尋機場" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div id="airport-groups" role="group" aria-label="地區"></div>
+    <div class="picker-filters">
+      <select id="state" aria-label="篩選美國州別"><option value="">所有州與華盛頓特區</option></select>
+      <label class="check"><input id="scheduled" type="checkbox">僅列有定期航班紀錄</label>
+    </div>
+    <p id="airport-count" role="status"></p>
+    <div id="airport-options" role="group" aria-label="機場清單"></div>
+  </dialog>
+
+  <dialog id="quote" aria-labelledby="quote-title">
+    <form id="quote-form">
+      <h2 id="quote-title">記錄來回票價</h2>
+      <p id="quote-trip" class="muted"></p>
+      <div class="field"><label for="seller">網站或旅行社</label><input type="text" id="seller" list="sellers" required maxlength="80" placeholder="輸入或選擇名稱"><datalist id="sellers"></datalist></div>
+      <div class="field"><label id="amount-label" for="amount">全體來回含稅總價（TWD）</label><input id="amount" required type="text" inputmode="numeric" maxlength="30" placeholder="輸入總價或貼上含 NT$ 的查價結果"></div>
+      <div id="pasted" hidden>
+        <p class="table-note">請選擇符合這趟行程的含稅來回總價。折扣、單程或行李費請略過。</p>
+        <div id="amounts"></div>
+      </div>
+      <div class="field"><label for="stops">中停情況</label><select id="stops"><option value="">未確認</option><option value="0">去回程都直飛</option><option value="1">有轉機或中停</option></select></div>
+      <p class="table-note">只在這個分頁保存。重新整理前可匯出 Excel。</p>
+      <p id="quote-error" class="error-text" role="alert"></p>
+      <div class="actions"><button id="dismiss" type="button" class="button secondary">取消</button><button class="button" type="submit">加入比價</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

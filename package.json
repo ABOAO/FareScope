@@ -1,12 +1,15 @@
 {
   "name": "farescope",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "FareScope｜機票比價雷達：純前端視覺化與 Excel 匯出原型",
+  "description": "FareScope｜台美機場搜尋、多人機票比價與旅行社查詢",
   "scripts": {
-    "check": "node --check assets/app.js"
+    "start": "node server/index.js",
+    "snapshot": "node server/snapshot.js",
+    "test": "node --test",
+    "check": "node --check assets/app.js && node --check assets/picker.js && node --check assets/demo.js && node --check assets/reference.js && node --check server/snapshot.js && npm test"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.12"
   }
 }

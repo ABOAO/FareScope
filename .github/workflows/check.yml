@@ -16,11 +16,14 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate frontend JavaScript
+    name: Validate FareScope
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
-      - name: Check JavaScript syntax
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript and run offline tests
         run: npm run check
