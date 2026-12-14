@@ -585,7 +585,7 @@ dialog input,dialog select { font-size:16px }
 #progress a { margin-left:10px; display:inline-block }
 #progress { line-height:1.8 }
 .site small { line-height:1.45 }
-#load-error { padding:12px 18px; background:#fffae8; margin:15px 0; border-radius:12px }
+#load-error, #archive-error { padding:12px 18px; background:#fffae8; margin:15px 0; border-radius:12px }
 @media(max-width:640px) {
   #connection { gap:0 6px; font-size:12px }
   #connection .text-button { font-size:12px }

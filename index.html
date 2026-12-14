@@ -8,8 +8,9 @@
   <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
   <title>FareScope｜機票比價雷達</title>
   <link rel="preload" as="image" href="./assets/flight.jpg">
-  <link rel="stylesheet" href="./assets/search.css?v=051">
+  <link rel="stylesheet" href="./assets/search.css?v=052">
   <script defer src="./assets/fares.js?v=051"></script>
+  <script defer src="./assets/trip.js?v=052"></script>
   <script defer src="./assets/airports.js?v=051"></script>
   <script defer src="./assets/places.js?v=051"></script>
   <script defer src="./assets/picker.js?v=051"></script>
@@ -17,11 +18,11 @@
   <script defer src="./assets/archive.js?v=051"></script>
   <script defer src="./assets/coverage.js?v=051"></script>
   <script defer src="./assets/bridge.js?v=051"></script>
-  <script defer src="./assets/reference.js?v=051"></script>
+  <script id="reference-script" defer src="./assets/reference.js?v=052"></script>
   <script defer src="./assets/workbook.js?v=051"></script>
   <script defer src="./assets/compare.js?v=051"></script>
-  <script defer src="./assets/chart.js?v=051"></script>
-  <script defer src="./assets/app.js?v=051"></script>
+  <script defer src="./assets/chart.js?v=052"></script>
+  <script defer src="./assets/app.js?v=052"></script>
 </head>
 <body>
   <svg id="symbols" width="0" height="0" aria-hidden="true">
@@ -64,7 +65,7 @@
     </div></div>
     <div class="shell content">
     <section class="panel search" aria-label="查詢條件">
-      <form id="filters-form" novalidate>
+      <form id="filters-form" autocomplete="off" novalidate>
         <div class="settings">
           <span class="round"><svg class="icon" aria-hidden="true"><use href="#i-round"/></svg>來回</span>
           <label class="choice"><svg class="icon" aria-hidden="true"><use href="#i-person"/></svg><select id="adults" aria-label="成人人數" required><option value="1">1 位成人</option></select></label>
@@ -123,6 +124,9 @@
         }
       });
     </script>
+    <div id="archive-error" class="notice" role="alert" hidden>
+      公開票價檔載入失敗，暫時無法比對已存價格。<button class="text-button" type="button" id="retry-archive">重新讀取票價</button>
+    </div>
     <p role="status" id="progress"></p>
 
     <section id="results" aria-labelledby="results-title" aria-busy="true">

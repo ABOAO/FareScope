@@ -7,6 +7,7 @@ const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright-core");
 const { today } = require("../assets/fares");
+const { encode } = require("../assets/trip");
 
 async function main() {
   const browser = await chromium.launch({ channel: "chrome" });
@@ -21,14 +22,23 @@ async function main() {
     const click = id => field(id).click();
     const future = offset => new Date(Date.parse(today()) + offset * 86400000).toISOString().slice(0, 10);
     const trip = { origin: "TPE", destination: "LAX", departure: future(13), returnDate: future(17), view: "seller" };
-    await page.goto(root + "?" + new URLSearchParams(trip));
-    assert.equal(await field("results").getAttribute("aria-busy"), "false");
-    assert.equal(await field("destination").getAttribute("value"), "LAX");
-    assert.equal(await field("departure-date").inputValue(), trip.departure);
-    assert.equal(await field("return-date").inputValue(), trip.returnDate);
-    assert.equal(await field("by-seller").getAttribute("aria-pressed"), "true");
-    assert.ok(await field("load-error").isHidden());
-    await click("search");
+    const legacy = "?" + new URLSearchParams(trip);
+    const compact = encode({ ...trip, adults: 1, cabin: "economy", direct: false }, "seller");
+    for (const link of [legacy, legacy.replaceAll("&", "\\&"), compact]) {
+      await page.goto(root + link);
+      assert.equal(await field("results").getAttribute("aria-busy"), "false");
+      assert.equal(await field("destination").getAttribute("value"), "LAX");
+      assert.equal(await field("departure-date").inputValue(), trip.departure);
+      assert.equal(await field("return-date").inputValue(), trip.returnDate);
+      assert.equal(await field("by-seller").getAttribute("aria-pressed"), "true");
+      assert.ok(await field("load-error").isHidden());
+      assert.ok(await field("archive-error").isHidden());
+      const rows = await page.locator("#price-chart .chart-row").count();
+      await click("search");
+      assert.equal(await field("by-seller").getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#price-chart .chart-row").count(), rows);
+      if (published) assert.equal(new URL(page.url()).search, compact);
+    }
     console.log(await field("progress").innerText(), await field("site-count").innerText());
     await click("more-sites");
     assert.equal(await page.locator(".site").count(), 67);

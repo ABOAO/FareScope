@@ -1,11 +1,12 @@
 "use strict";
 
-function setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote }) {
+function setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote, initialView = "airline" }) {
   const { compare, carrierFor } = FareCompare;
   const chart = $("price-chart");
   const mobile = window.matchMedia("(max-width: 900px)");
   const dialog = $("mobile-details");
-  let by = "airline";
+  let preferred = initialView;
+  let by = preferred;
   let selected;
   let query, offers, supplementary;
   const tax = $("tax-only");
@@ -138,7 +139,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     const carriers = compare(data, "airline", $("chart-sort").value);
     const sellers = compare(data, "seller", $("chart-sort").value);
     const count = carriers.rows.length;
-    if (sellers.rows.length && !count) by = "seller";
+    by = sellers.rows.length && !count ? "seller" : preferred;
     $("by-airline").disabled = !count;
     $("by-airline").setAttribute("aria-pressed", String(by === "airline"));
     $("by-seller").setAttribute("aria-pressed", String(by === "seller"));
@@ -171,8 +172,8 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
   });
   for (const type of ["airline", "seller"]) {
     $("by-" + type).onclick = () => {
+      preferred = type;
       if (by === type) return;
-      by = type;
       selected = null;
       draw();
     };
@@ -185,7 +186,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     const canFilter = data.some(x => x.taxes === "含稅") && data.some(x => x.taxes !== "含稅");
     $("tax-option").hidden = !canFilter;
     if (reset || supplementary !== extra || !canFilter) tax.checked = false;
-    if (reset || supplementary !== extra) { selected = null; by = "airline"; }
+    if (reset || supplementary !== extra) selected = null;
     offers = data;
     query = q;
     supplementary = extra;

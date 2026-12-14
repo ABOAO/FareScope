@@ -56,6 +56,21 @@
     departure: $("departure-date").value, returnDate: $("return-date").value, direct: $("direct-only").checked
   });
 
+  const shared = FareTrip.parse(location.search);
+  const hasArchive = () => Array.isArray(Object.values(globalThis.FareData?.routes || {})[0]?.rows);
+  function keepTripInAddress() {
+    const q = readQuery();
+    if (validate(q) || location.protocol === "file:") return;
+    const view = $("by-seller").getAttribute("aria-pressed") === "true" ? "seller" : "airline";
+    const search = FareTrip.encode(q, view);
+    if (search === location.search) return;
+    try {
+      history.replaceState(history.state, "", location.pathname + search + location.hash);
+    } catch {
+      // Some embedded browsers disable History. The current search still works.
+    }
+  }
+
   const manual = new Set();
   const snapshot = q => FareArchive.read(globalThis.FareData, q, today());
   let references = [];
@@ -75,7 +90,7 @@
   let statuses = {};
   let scope = "auto";
   let editing = null;
-  const renderChart = setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote });
+  const renderChart = setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote, initialView: shared?.view });
   const routeKey = q => [q.origin, q.destination, q.adults, q.cabin, q.departure, q.returnDate, q.direct].join("-");
   const sourceSites = {
     exact: ["山富旅遊", "Google 航班"], portal: ["日本航空 JAL", "星宇航空", "國泰航空"],
@@ -238,12 +253,26 @@
     $("empty").hidden = !!visible.length;
     $("empty").replaceChildren();
     if (!visible.length) {
+      const withoutDirect = !error && q.direct && !request
+        ? splitReferences(references, { ...q, direct: false }, earliest) : null;
+      const filtered = withoutDirect && (withoutDirect.matching.length + withoutDirect.supplementary.length);
+      const expired = !error && !request && globalThis.FareData?.routes?.[q.origin + "-" + q.destination]?.rows
+        ?.some(([,out,back]) => out === q.departure && back === q.returnDate) &&
+        !archived.some(item => sameTrip(item, q));
       const headline = error ? "請先調整查詢條件" : request ? "正在查詢票價…" :
+        !hasArchive() ? "尚未載入公開票價" : filtered ? "沒有可確認雙程直飛的報價" :
+        expired ? "這組日期的參考價已超過 7 天" :
         (publishedRoute || !providers().length ? "尚未取得這組日期的報價" : "查詢這趟行程的票價");
       const message = error || (request ? "各站回覆後會陸續顯示。" :
+        filtered ? "另有 " + filtered + " 筆同日報價，含轉機或未確認直飛的行程。" :
         "未收錄不代表沒有航班。可前往以下網站核對這組日期與票價。");
       $("empty").append(node("h3", "", headline), node("p", "muted", message));
       if (!error && !request) {
+        if (filtered) $("empty").append(button("取消只看直飛", () => {
+          $("direct-only").checked = false;
+          update();
+          keepTripInAddress();
+        }, "button"));
         if (providers().length && !publishedRoute) $("empty").append(button(!online && FareBridge.active && !connected() ? "返回上方查詢" : "查詢票價", () => {
           $("search").scrollIntoView({block: "center"});
           if (!online && FareBridge.active && !connected()) $("search").focus();
@@ -447,6 +476,7 @@
     const q = readQuery();
     if (validate(q)) { update(); return; }
     if (request) return;
+    keepTripInAddress();
     const active = providers();
     scope = "auto";
     $("kind").value = "all";
@@ -637,16 +667,49 @@
   $("departure-date").min = today();
   $("departure-date").value = initial?.departure || offset(30);
   $("return-date").value = initial?.returnDate || offset(34);
-  const params = Object.fromEntries(new URLSearchParams(location.search));
-  const trip = { ...params, direct: params.direct === "true", adults: Number(params.adults || 1), cabin: params.cabin || "economy" };
-  if (!validate(trip)) {
+  $("direct-only").checked = false;
+  if (shared?.query) {
+    const trip = shared.query;
     setRoute(trip.origin, trip.destination);
     $("adults").value = trip.adults;
     $("cabin").value = trip.cabin;
     $("direct-only").checked = trip.direct;
     $("departure-date").value = trip.departure;
     $("return-date").value = trip.returnDate;
+  } else if (shared?.error) {
+    // Never display a default trip's quotes as the result of an invalid link.
+    $("departure-date").value = "";
+    $("return-date").value = "";
   }
+  $("grouping").addEventListener("click", event => {
+    if (event.target.closest("button")) keepTripInAddress();
+  });
+  $("archive-error").hidden = hasArchive();
+  $("retry-archive").onclick = () => {
+    const retry = $("retry-archive");
+    retry.disabled = true;
+    retry.textContent = "讀取中…";
+    const script = document.createElement("script");
+    const url = new URL($("reference-script").src);
+    url.searchParams.set("retry", Date.now());
+    script.src = url.href;
+    script.onload = script.onerror = () => {
+      script.remove();
+      retry.disabled = false;
+      retry.textContent = "重新讀取票價";
+      $("archive-error").hidden = hasArchive();
+      if (!hasArchive()) return;
+      archived = snapshot(readQuery()).offers;
+      if (!publishedRoute && !request) {
+        references = archived;
+        sourceReports.public = snapshot(readQuery()).sources;
+        renderResults();
+        renderAlternatives();
+        if (!validate(readQuery())) progress("已重新載入公開票價。");
+      }
+    };
+    document.head.append(script);
+  };
   for (const id of ["adults", "cabin", "departure-date", "return-date", "direct-only"]) {
     $(id).addEventListener("input", update);
   }
@@ -657,8 +720,11 @@
     drawRows();
   };
   update();
-  if (params.view === "seller" && !validate(trip)) {
-    $("by-seller").click();
+  if (shared?.error) $("filter-error").textContent = "無法套用行程連結。" + shared.error;
+  if (shared?.query) {
+    keepTripInAddress();
+  }
+  if (shared?.view === "seller" && hasArchive()) {
     progress(providers().length ? "按查詢可讀取最新結果。" : "公開參考價，請至原站確認。");
   }
   $("results").setAttribute("aria-busy", "false");
