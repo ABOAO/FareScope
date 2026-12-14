@@ -8,6 +8,7 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright-core");
 const { today } = require("../assets/fares");
 const { encode } = require("../assets/trip");
+const { sites } = require("../assets/sites");
 
 async function main() {
   const browser = await chromium.launch({ channel: "chrome" });
@@ -41,7 +42,7 @@ async function main() {
     }
     console.log(await field("progress").innerText(), await field("site-count").innerText());
     await click("more-sites");
-    assert.equal(await page.locator(".site").count(), 67);
+    assert.equal(await page.locator(".site").count(), sites.length);
     await field("site-search").fill("長榮");
     assert.match(await field("sites").innerText(), /長榮航空/);
     await click("destination");

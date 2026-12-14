@@ -65,6 +65,16 @@ test("airline matches individual airports and dates, filters cabin, currency and
   assert.equal(other.offers.length, 1);
 });
 
+test("a headline fare cannot hide cards for other dates within the same airline widget", async () => {
+  const other = { ...fare, departureDate: "2030-12-27", totalPrice: 12600 };
+  const props = { pageProps: { tenant: "ci", apolloState: { data: {
+    widget: { fares: [fare, other], metaData: { headline: { lowestFare: other } } }
+  } } } };
+  const ci = '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({ props }) + '</script>';
+  const { offers } = await fixture(ci, header);
+  assert.deepEqual(offers.map(x => x.price), [12345, 12600]);
+});
+
 test("FareThai verifies cross-year dates, excludes nearby airports and preserves observation time", async () => {
   const other = row.replace("直飛", "轉機 1 次").replace("9,000", "8,100");
   const bad = [

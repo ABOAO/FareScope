@@ -60,3 +60,19 @@ test("an explicit trip cannot publish mismatched dates, party, unknown sites or 
   assert.match(rows[0].url, /^https:\/\/www\.travel4u\.com\.tw\//);
   assert.doesNotMatch(JSON.stringify(rows), /ignore/);
 });
+
+test("an outbound-only refresh keeps the earlier Seattle return pair and preserves Los Angeles", () => {
+  const archive = { readAt, routes: {} };
+  const q = { origin: "TPE", destination: "SEA", departure: "2095-12-28", returnDate: "2096-01-01",
+    cabin: "economy", direct: false, adults: 1 };
+  const row = { ...q, seller: "山富旅遊", price: 23000, cabin: "經濟艙", stops: 0 };
+  for (const destination of ["LAX", "SEA"]) {
+    append(archive, { ...q, destination }, [{ readAt, offers: [{ ...row, destination }] }]);
+  }
+  for (const price of [29900, 25100]) {
+    append(archive, q, [{ readAt, offers: [{ ...row, outboundOnly: true, stops: null, price }] }]);
+  }
+  const prices = trip => read(archive, trip, "2095-12-01", Date.parse(readAt)).offers.map(o => o.price);
+  assert.deepEqual(prices(q), [23000, 25100]);
+  assert.deepEqual(prices({ ...q, destination: "LAX" }), [23000]);
+});

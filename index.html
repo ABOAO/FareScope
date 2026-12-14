@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant-TW" data-providers="">
+<html lang="zh-Hant-TW" data-providers="" data-gas="">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,21 +8,24 @@
   <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
   <title>FareScope｜機票比價雷達</title>
   <link rel="preload" as="image" href="./assets/flight.jpg">
-  <link rel="stylesheet" href="./assets/search.css?v=052">
+  <link rel="stylesheet" href="./assets/search.css?v=053">
   <script defer src="./assets/fares.js?v=051"></script>
   <script defer src="./assets/trip.js?v=052"></script>
   <script defer src="./assets/airports.js?v=051"></script>
   <script defer src="./assets/places.js?v=051"></script>
   <script defer src="./assets/picker.js?v=051"></script>
-  <script defer src="./assets/sites.js?v=051"></script>
+  <script defer src="./assets/sites.js?v=053"></script>
   <script defer src="./assets/archive.js?v=051"></script>
   <script defer src="./assets/coverage.js?v=051"></script>
   <script defer src="./assets/bridge.js?v=051"></script>
-  <script id="reference-script" defer src="./assets/reference.js?v=052"></script>
+  <script defer src="./assets/gas.js?v=053"></script>
+  <script id="reference-script" defer src="./assets/reference.js?v=053"></script>
   <script defer src="./assets/workbook.js?v=051"></script>
   <script defer src="./assets/compare.js?v=051"></script>
-  <script defer src="./assets/chart.js?v=052"></script>
-  <script defer src="./assets/app.js?v=052"></script>
+  <script defer src="./assets/chart.js?v=053"></script>
+  <script defer src="./assets/fare-session.js?v=053"></script>
+  <script defer src="./assets/paste-fares.js?v=053"></script>
+  <script defer src="./assets/app.js?v=053"></script>
 </head>
 <body>
   <svg id="symbols" width="0" height="0" aria-hidden="true">
@@ -93,20 +96,34 @@
       </div>
       <div id="connection" hidden>
         <span id="connection-state"></span>
+        <button id="lookup-local" class="text-button" type="button" hidden>用本機查價</button>
         <button id="connect-help" class="text-button" type="button" aria-haspopup="dialog">指定日期查價</button>
       </div>
+      <label class="check" id="personal-option" hidden><input type="checkbox" id="personal">個人查詢時一併搜尋 FlightList（最多 5 位成人）</label>
     </section>
     <dialog id="connect" aria-labelledby="connect-title">
       <div class="picker-head"><h2 id="connect-title">指定日期查價</h2><button class="close" type="button" aria-label="關閉查價設定" id="connect-close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
       <p>公開版比對曾查到的票價。要查任選日期，請選擇以下方式，也可直接前往各站。</p>
       <h3>使用這台電腦的 FareScope</h3>
-      <p>在專案內執行 <code>npm ci</code> 及 <code>npm start</code>，安裝 Chrome 後可查指定日期。連接後，每次按下查詢才會把行程傳到這台電腦的 4173 埠。</p>
-      <label id="local-option" class="check"><input id="local-check" type="checkbox">在這個分頁連接本機查價</label>
+      <p>在專案內執行 <code>npm ci</code> 及 <code>npm start</code>，安裝 Chrome 後可查指定日期。按「用本機查價」會把行程傳到這台電腦的 4173 埠。連線成功後會在此分頁保持啟用，並暫存指定日期的公開報價 10 分鐘。</p>
+      <label id="local-option" class="check"><input id="local-check" type="checkbox">在這個分頁保持本機查價連線</label>
       <a id="local-link" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:4173/">在本機版開啟此行程 ↗</a>
       <h3>使用 Chrome 擴充功能</h3>
       <p>在電腦上下載並解壓，於 <code>chrome://extensions</code> 開啟開發人員模式，載入解壓後的資料夾，再重新整理公開版。按查詢會開啟山富和 Google 航班分頁，比對畫面中的公開票價。</p>
-      <a download href="./assets/farescope-extension.zip?v=051">下載擴充功能 ZIP</a>
+      <a download href="./assets/farescope-extension.zip?v=053">下載擴充功能 ZIP</a>
       <a href="https://github.com/ABOAO/FareScope/blob/main/docs/extension.md" target="_blank" rel="noopener noreferrer">安裝與權限說明 ↗</a>
+      <details id="gas-option">
+        <summary>使用自己的 Google Apps Script</summary>
+        <p>僅更新公開航線頁，可能沒有指定日期的票價。請只連接自己信任的服務。按查詢時會傳送機場、日期、人數、艙等與直飛條件。本機查價啟用時優先使用本機。</p>
+        <label for="gas-url">FareScope 網頁應用程式網址</label>
+        <input type="url" id="gas-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+        <div class="actions">
+          <button type="button" class="text-button" id="gas-off">停用</button>
+          <button type="button" class="button" id="gas-save">檢查並在此分頁啟用</button>
+        </div>
+        <p role="status" id="gas-status"></p>
+        <a href="https://github.com/ABOAO/FareScope/blob/main/docs/apps-script.md" target="_blank" rel="noopener noreferrer">部署與限制說明 ↗</a>
+      </details>
     </dialog>
     <dialog id="sources" aria-labelledby="sources-title">
       <div class="picker-head"><h2 id="sources-title">查價來源與狀態</h2><button class="close" type="button" aria-label="關閉來源" id="sources-close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -166,7 +183,7 @@
         <div class="result-toolbar" id="toolbar">
           <h3>報價明細 <span id="result-count"></span></h3>
           <div class="actions">
-            <select aria-label="票價來源" id="kind"><option value="all">全部來源</option><option value="exact">指定日期查價</option><option value="portal">航空官網查價</option><option value="skyscanner">Skyscanner</option><option value="serpapi">Google 航班</option><option value="reference">公開參考價</option><option value="manual">自行記錄</option></select>
+            <select aria-label="票價來源" id="kind"><option value="all">全部來源</option><option value="exact">指定日期查價</option><option value="portal">航空官網查價</option><option value="skyscanner">Skyscanner</option><option value="serpapi">Google 航班</option><option value="flightlist">FlightList</option><option value="reference">公開參考價</option><option value="manual">自行記錄</option></select>
             <select id="sort-order" aria-label="明細排序"><option value="price-asc">價格由低到高</option><option value="price-desc">價格由高到低</option><option value="duration-asc">去程由短到長</option><option value="duration-desc">去程由長到短</option></select>
           </div>
         </div>
@@ -229,10 +246,20 @@
     <div id="airport-options" role="group" aria-label="機場清單"></div>
   </dialog>
 
+  <dialog id="import" aria-labelledby="import-title">
+    <div class="picker-head"><h2 id="import-title">貼上山富搜尋結果</h2><button class="close" type="button" aria-label="關閉匯入" id="import-close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p class="muted" id="import-trip"></p>
+    <p>在山富的搜尋頁複製包含日期、人數、艙等與航班票價的整段文字。貼上後只在此分頁比對，請勿貼入個人資料。</p>
+    <textarea id="import-text" aria-label="山富查票結果" rows="5" maxlength="150000" placeholder="在這裡貼上搜尋頁內容" autocomplete="off" spellcheck="false"></textarea>
+    <p id="import-preview" role="status"></p>
+    <div class="actions"><button type="button" id="add-import" class="button" disabled>加入比價</button></div>
+  </dialog>
+
   <dialog id="quote" aria-labelledby="quote-title">
     <form id="quote-form">
       <div class="picker-head"><h2 id="quote-title">記錄來回票價</h2><button type="button" class="close" id="quote-close" aria-label="關閉記錄"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
       <p id="quote-trip" class="muted"></p>
+      <button type="button" class="text-button" id="import-from-quote">貼上山富搜尋結果</button>
       <div class="field"><label for="airline">航空公司 <span class="muted">（選填，填寫後可依航空公司比價）</span></label><input type="text" id="airline" list="airlines" maxlength="90" placeholder="例如 長榮航空、BR"><datalist id="airlines"></datalist></div>
       <div class="field"><label for="seller">售票網站或旅行社</label><input type="text" id="seller" list="sellers" required maxlength="80" placeholder="輸入或選擇名稱"><datalist id="sellers"></datalist></div>
       <div class="field"><label id="amount-label" for="amount">全體來回含稅總價（TWD）</label><input id="amount" required type="text" inputmode="numeric" maxlength="30" placeholder="輸入總價或貼上含 NT$ 的查價結果"></div>

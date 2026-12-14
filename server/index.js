@@ -19,16 +19,18 @@ const json = (res, status, data) => {
   res.end(JSON.stringify(data));
 };
 
-function createServer({ env = process.env, fetchImpl = globalThis.fetch, exact, portal } = {}) {
+function createServer({ env = process.env, fetchImpl = globalThis.fetch, exact, portal, flightlist } = {}) {
   const read = createReader(fetchImpl);
   const providers = {
     public: {},
     exact: { search: exact },
     portal: { search: portal },
+    flightlist: { search: flightlist },
     skyscanner: { search: skyscanner.search, apiKey: env.SKYSCANNER_API_KEY?.trim() },
     serpapi: { search: serpapi.search, apiKey: env.SERPAPI_KEY?.trim() }
   };
-  const active = Object.keys(providers).filter(id => id === "public" || (["exact", "portal"].includes(id) ? providers[id].search : providers[id].apiKey));
+  const active = Object.keys(providers).filter(id => id === "public" ||
+    (["exact", "portal", "flightlist"].includes(id) ? providers[id].search : providers[id].apiKey));
 
   const pending = new Set();
   async function search(req, res, id) {
@@ -64,16 +66,17 @@ function createServer({ env = process.env, fetchImpl = globalThis.fetch, exact, 
     if (id === "public") return json(res, 200, await read(query));
 
     const browserSource = ["exact", "portal"].includes(id);
-    if (browserSource && pending.has(id)) return json(res, 429, { error: "上一組仍在查詢，請稍後再試。" });
-    if (browserSource) pending.add(id);
+    const single = browserSource || id === "flightlist";
+    if (single && pending.has(id)) return json(res, 429, { error: "上一組仍在查詢，請稍後再試。" });
+    if (single) pending.add(id);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), browserSource ? 48_000 : 28_000);
     res.once("close", () => controller.abort());
     try {
       const { search, apiKey } = providers[id];
-      const { offers, partial, reason, sources } = await search(query, { apiKey, fetchImpl, signal: controller.signal });
-      const readAt = new Date().toISOString();
-      const valid = browserSource ? offers.filter(offer => sameTrip(offer, query) && matches(offer, query)) : offers;
+      const { offers, partial, reason, sources, readAt: fetched } = await search(query, { apiKey, fetchImpl, signal: controller.signal });
+      const readAt = id === "flightlist" && fetched ? fetched : new Date().toISOString();
+      const valid = single ? offers.filter(offer => sameTrip(offer, query) && matches(offer, query)) : offers;
       json(res, 200, {
         offers: valid.map(offer => ({
           ...offer, origin: query.origin, destination: query.destination, departure: query.departure,
@@ -89,7 +92,7 @@ function createServer({ env = process.env, fetchImpl = globalThis.fetch, exact, 
         ? "授權失敗" : error.status === 429 ? "已達查詢上限" : "目前無法取得資料";
       json(res, 502, { error: message });
     } finally {
-      if (browserSource) pending.delete(id);
+      if (single) pending.delete(id);
       clearTimeout(timer);
     }
   }
@@ -126,6 +129,7 @@ if (require.main === module) {
   const live = require("./exact-fares");
   const browser = process.env.FARESCOPE_BROWSER !== "0" && live.available();
   createServer({
+    flightlist: require("./flightlist").search,
     exact: browser && live.search,
     portal: browser && require("./portal-fares").search
   }).listen(port, "127.0.0.1", () => console.log(`FareScope  http://127.0.0.1:${port}/`));

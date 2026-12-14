@@ -55,6 +55,14 @@ test("山富以每組回程的全體含稅總價配對，保留兩程航空與�
   assert.doesNotMatch(offer.details, /登入|點數/);
 });
 
+test("相同的票價卡只算一筆，班號不同時即使同價也各自保留", () => {
+  const doc = fixture("travel4u", mountainHeader, [out, out, out.replace("SL-394", "SL-398")]);
+  const { offers, sources } = extract(query, doc);
+  assert.equal(offers.length, 2);
+  assert.equal(sources[0].count, 2);
+  assert.match(offers[1].details, /SL-398/);
+});
+
 test("轉機時保留已知航段，兩程中任一非直飛不得當作直飛來回", () => {
   const doc = fixture("travel4u", returnHeader, [selected, back.replace("直飛", "轉機1次\nKIX 關西國際機場")]);
   const [offer] = extract(query, doc).offers;

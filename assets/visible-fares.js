@@ -147,7 +147,10 @@
           summary: departure + " " + origin + " → " + destination + " " + carriers + " " + time + " – " + flight[2] }, price));
       }
     }
-    return result(offers.length ? "ok" : "empty", offers);
+    // Some sites repeat the same visible itinerary and fare. Count identical
+    // cards once, keeping distinct flights even if prices are the same.
+    const unique = new Map(offers.map(offer => [JSON.stringify(offer), offer]));
+    return result(unique.size ? "ok" : "empty", [...unique.values()]);
   }
 
   if (typeof module !== "undefined" && module.exports) module.exports = { extract };

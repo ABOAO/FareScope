@@ -34,8 +34,11 @@ function append(archive, query, pages) {
     }
   }
   if (!offers.length) return 0;
-  const updated = new Set(offers.map(item => item.seller));
-  const keep = previous.offers.filter(item => !item.searched || !sameTrip(item, query) || !updated.has(item.seller));
+  // A partial refresh may have read the outbound list but no return page.
+  // Keep prior complete pairs until we actually receive replacement pairs.
+  const group = item => item.seller + "/" + Boolean(item.outboundOnly);
+  const updated = new Set(offers.map(group));
+  const keep = previous.offers.filter(item => !item.searched || !sameTrip(item, query) || !updated.has(group(item)));
   archive.routes[key] = pack([...keep, ...offers], previous.sources, archive.routes[key]?.readAt || archive.readAt);
   return offers.length;
 }

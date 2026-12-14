@@ -574,6 +574,13 @@ dialog input,dialog select { font-size:16px }
 #connect a { display:inline-flex; margin:8px 16px 0 0 }
 #connect h3 { margin-top:22px }
 #local-option { padding:8px 0; font-size:15px }
+#personal-option { margin-top:14px; color:var(--muted) }
+#gas-option { margin-top:20px; padding-top:14px; border-top:1px solid var(--line) }
+#gas-option summary { font-weight:650 }
+#gas-option label { font-size:14px }
+#gas-url { width:100%; margin-top:5px }
+#gas-option .actions { display:flex; flex-wrap:wrap; align-items:center }
+#gas-option .button { font-size:14px; min-height:42px; padding:9px 15px }
 .site-controls { margin-bottom:16px; justify-content:space-between }
 .site-controls #categories { margin:0 }
 .site-controls .check { min-height:36px }
@@ -591,4 +598,19 @@ dialog input,dialog select { font-size:16px }
   #connection .text-button { font-size:12px }
   #connection-state { flex:1; min-width:150px }
   #result-context { white-space:normal; line-height:1.5 }
+}
+#connection-state { margin-right:auto }
+#lookup-local { color:var(--green) }
+.search-actions { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; margin:12px 0 }
+.search-actions .button { margin:0; font-size:14px; padding:9px 15px; min-height:42px; width:auto }
+.search-actions a .icon { width:15px; height:15px }
+.empty .source-tip { font-size:13px; margin:10px 0; color:var(--muted) }
+#empty .quick-links { margin:18px auto 6px }
+#import-text { width:100%; resize:vertical; margin-top:12px; padding:12px; border-radius:10px; border:1px solid var(--border); font:inherit; color:var(--text) }
+#import .actions { justify-content:flex-end; display:flex }
+@media(max-width:580px) {
+  #connection-state { flex-basis:100% }
+  #connection { justify-content:flex-start; column-gap:18px; padding-top:9px }
+  .search-actions { gap:7px }
+  .search-actions .button { padding-inline:12px }
 }

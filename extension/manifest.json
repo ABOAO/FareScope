@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FareScope 公開票價查詢",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimum_chrome_version": "110",
   "description": "在 FareScope 按下查詢後，用兩個背景分頁讀取 Google 航班和山富旅遊公開顯示的票價。",
   "permissions": ["scripting"],

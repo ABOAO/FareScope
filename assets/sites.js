@@ -24,6 +24,7 @@
     ]),
     ...group("比價平台", [
       ["google", "Google 航班", "https://www.google.com/travel/flights?hl=zh-TW&gl=TW&curr=TWD"],
+      ["flightlist", "FlightList", "https://www.flightlist.io/zh-tw/"],
       ["funtime", "FunTime 趣旅行", "https://www.funtime.com.tw/oveticket/"],
       ["kayak", "KAYAK", "https://www.tw.kayak.com/flights/"],
       ["skyscanner", "Skyscanner", "https://www.skyscanner.com.tw/flights"],

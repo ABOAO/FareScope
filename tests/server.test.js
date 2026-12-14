@@ -286,3 +286,23 @@ test("live sites validate both dates, party, direct flights and cabin before sho
   assert.equal((await request(server, "/api/exact", query, "application/json", "https://example.org")).status, 403);
   assert.equal(calls, 2);
 });
+
+test("personal FlightList prices stay on localhost and preserve upstream read time", async () => {
+  const readAt = "2095-11-10T12:03:00.000Z";
+  let calls = 0;
+  const server = createServer({ env: {}, flightlist: async q => {
+    calls++;
+    const row = { ...q, seller: "FlightList", cabin: "經濟艙", price: 36000, stops: 0 };
+    return { offers: [row, { ...row, departure: "2095-12-29" }], readAt };
+  }});
+  const path = "/api/flightlist";
+  assert.equal((await request(server, path, trip, "application/json", "https://aboao.github.io")).status, 403);
+  assert.equal(calls, 0);
+  const res = await request(server, path, trip, "application/json", "http://127.0.0.1:4173");
+  assert.equal(res.status, 200);
+  const { offers } = JSON.parse(res.text);
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].readAt, readAt);
+  assert.equal(offers[0].kind, "flightlist");
+  assert.equal(res.headers["cache-control"], "no-store");
+});

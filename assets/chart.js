@@ -68,12 +68,13 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     const observation = node("small", "ticket-time", observed(item));
     observation.prepend(icon("clock"));
     body.append(source, observation);
-    const note = item.outboundOnly ? "來回參考價。僅確認去程航空，回程待選，價格可能隨搭配變動。" : item.kind === "reference" ? [item.taxes || "稅費待確認", item.details].filter(Boolean).join(" · ") :
-      item.kind === "manual" ? "自行記錄的含稅票價" : "請於售票頁確認票價、行李與各航段艙等。";
+    const note = item.pasted ? "自行貼上的山富含稅來回參考價，僅確認去程航空，回程待選。" : item.outboundOnly ? "來回參考價。僅確認去程航空，回程待選，價格可能隨搭配變動。" : item.kind === "reference" ? [item.taxes || "稅費待確認", item.details].filter(Boolean).join(" · ") :
+      item.kind === "manual" ? "自行記錄的含稅票價" : item.kind === "flightlist" ? item.details : "請於售票頁確認票價、行李與各航段艙等。";
     body.append(node("small", "ticket-note", note));
 
     const action = item.url
       ? link(item.url, item.kind === "reference" ? "查看票價來源" : item.kind === "skyscanner" ? "前往訂票" : item.kind === "serpapi" ? "前往 Google 航班" : "前往" + item.seller)
+      : item.pasted ? link(FareSites.linkFor(FareSites.sites.find(s => s.id === "travel4u"), query).url, "前往山富旅遊")
       : button("編輯記錄", () => { if (dialog.open) dialog.close(); openQuote(item.seller, item); });
     action.className = "button ticket-action";
     body.append(action);
@@ -114,7 +115,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     const carrier = node("span", "chart-name");
     const name = node("span", "", title);
     if (outbound) name.append(node("small", "", "去程 · 回程待選"));
-    if (["reference","portal"].includes(row.offers[0].kind) && row.offers[0].taxes !== "含稅") {
+    if (["reference","portal","flightlist"].includes(row.offers[0].kind) && row.offers[0].taxes !== "含稅") {
       name.append(node("small", "", "稅費待確認"));
     }
     carrier.append(logo(row), name);
