@@ -16,4 +16,10 @@
 4. 僅收錄一個訂票連結即可購買的來回方案。需要分開購買的[多連結組合](https://developers.skyscanner.net/docs/flights-live-prices/booking-types)不會混入。若須自行轉機，航段明細會提示確認保障範圍及行李重掛要求。
 5. 逐筆核對兩端機場和當地出發日，僅直飛時要求兩程均無中停。去回程共用指定艙等，排除明示的混艙與不符艙等。Live v3 回應未要求各航段提供艙等，部分售票商只列訂位代碼或票價基礎代碼，無法跨航空公司可靠推斷。這些方案的艙等是查詢條件，請在售票頁逐段確認。
 
+## 航空公司比價
+
+依 [Live API 結構](https://developers.skyscanner.net/api/flights-live-pricing/)逐段讀取 `marketingCarrierId`，由 `carriers` 取得以自家班號銷售該段的航空公司。共掛班號的實際執飛公司另列於航段明細，售票商仍顯示在賣家欄。若航段缺少行銷航空資料，只有在該程的 `marketingCarrierIds` 確定僅有一家時才沿用。
+
+`airline` 合併去回及所有轉機段的航空公司名稱。每段都能確認兩碼 IATA 代碼時，`carrierCodes` 才會提供依行程順序去重的完整清單。多家聯程的總價歸於整組航空公司。
+
 執行 `node --test tests/skyscanner.test.js` 可在離線環境重現請求、輪詢、金額、行程及錯誤處理測試。

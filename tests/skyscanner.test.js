@@ -67,6 +67,7 @@ test("Skyscanner 送台灣市場來回查詢，依售票商列價，保留原始
   const first = answer.offers[0];
   assert.equal(first.url, link + "&seller=one");
   assert.equal(first.airline, "航空甲、航空乙");
+  assert.deepEqual(first.carrierCodes, ["AA", "BB"]);
   assert.equal(first.duration, 780);
   assert.equal(first.stops, 0);
   assert.match(first.details, /洛杉磯 LAX 2027-03-15 22:05 → 桃園 TPE 2027-03-17 05:05 · 航空乙 BB12/);
@@ -204,4 +205,46 @@ test("Skyscanner 最多 8 位成人，9 位清楚說明跳過，不會拆單或�
   for (const invalid of [{ adults: 0 }, { adults: 10 }, { adults: "2" }, { adults: 2.5 }, { cabin: "toString" }]) {
     await assert.rejects(search({ ...query, ...invalid }, options), /無效/);
   }
+});
+
+test("Skyscanner 全程行銷航空依首次出現排序及去重，不加入執飛航空與售票商", async () => {
+  const data = fixture();
+  data.carriers.c = { name: "航空丙", iata: "3k" };
+  data.carriers.op = { name: "執飛公司", iata: "ZX" };
+  data.segments.outbound.operatingCarrierId = "op";
+  data.legs.home.stopCount = 2;
+  data.legs.home.segmentIds = ["r1", "r2", "r3"];
+  data.legs.home.marketingCarrierIds = ["a", "b", "c"];
+  data.segments.r1 = flight("l", "s", date(15, 22), date(15, 23), "b", "13");
+  data.segments.r2 = flight("s", "l", date(16, 1), date(16, 3), "c", "14");
+  data.segments.r3 = flight("l", "t", date(16, 5), date(17, 15), "a", "15");
+  const { offers } = await run(data);
+  assert.equal(offers.length, 2);
+  for (const offer of offers) {
+    assert.deepEqual(offer.carrierCodes, ["AA", "BB", "3K"]);
+    assert.equal(offer.airline, "航空甲、航空乙、航空丙");
+    assert.match(offer.details, /由執飛公司執飛/);
+    assert.match(offer.details, /3K14/);
+  }
+});
+
+test("Skyscanner 無完整 IATA 代碼不送部分清單，也不挪用另一航段的航空公司", async () => {
+  const data = fixture();
+  data.carriers.b.iata = "123";
+  data.carriers.b.icao = "ZZZ";
+  const [missing] = (await run(data)).offers;
+  assert.equal(missing.airline, "航空甲、航空乙");
+  assert.ok(!Object.hasOwn(missing, "carrierCodes"));
+  data.carriers.b.iata = "BB";
+  delete data.segments.inbound.marketingCarrierId;
+  data.legs.home.marketingCarrierIds = ["a", "b"];
+  const [ambiguous] = (await run(data)).offers;
+  assert.ok(!Object.hasOwn(ambiguous, "carrierCodes"));
+  assert.equal(ambiguous.airline, "航空甲、航空乙");
+  assert.match(ambiguous.details, /此段行銷航空待確認/);
+  assert.doesNotMatch(ambiguous.details, /AA12/);
+  data.legs.home.marketingCarrierIds = ["a"];
+  const [confirmed] = (await run(data)).offers;
+  assert.deepEqual(confirmed.carrierCodes, ["AA"]);
+  assert.equal(confirmed.airline, "航空甲");
 });

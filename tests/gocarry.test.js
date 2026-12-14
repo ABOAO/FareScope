@@ -49,11 +49,27 @@ test("GoCarry passes dates and direct filter, preserves nearby dates and omits b
   assert.deepEqual(offers.map(x => x.returnDate), ["2096-01-05", "2096-01-04"]);
   assert.equal(offers[0].price, 9500);
   assert.equal(offers[0].airline, "測試航空");
+  assert.equal(offers[0].carrierCodes, undefined);
   assert.match(offers[0].details, /測試旅行社/);
   assert.equal(offers[0].url, "https://cheapfly.gocarry.tw/snapshot/12?passengers=1");
   assert.equal(offers[0].stops, 0);
   assert.equal(offers[0].cabin, null);
   assert.equal(offers[0].observedAt, "12-21 18:20");
+});
+
+test("GoCarry reads explicit carrier codes only from the airline chip", async () => {
+  for (const [airline, expected] of [
+    ["酷航 (TR)", ["TR"]], ["7C", ["7C"]],
+    ["樂桃 (MM) / 捷星日本 (GK) / 樂桃 (MM)", ["MM", "GK"]],
+    ["測試航空 (12)", undefined], ["航空公司待定", undefined]
+  ]) {
+    const ticket = card.replace("測試航空", airline).replace("測試旅行社", "旅行社 (CI)");
+    const { offers } = await search(query, fixture(form + ticket));
+    assert.deepEqual(offers[0].carrierCodes, expected);
+    assert.equal(offers[0].airline, airline);
+    assert.equal(offers[0].cabin, null);
+    assert.equal(offers[0].taxes, undefined);
+  }
 });
 
 test("GoCarry accepts route-only samples and excludes invalid or mismatched results", async () => {

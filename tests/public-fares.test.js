@@ -53,6 +53,7 @@ test("airline matches individual airports and dates, filters cabin, currency and
   const ci = chinaPage([valid, ...mismatches.map(patch => ({ ...fare, ...patch }))], fare);
   const { offers, sources, partial } = await fixture(ci + calendar, header);
   assert.deepEqual(offers.map(x => x.price), [12345, 14100]);
+  assert.deepEqual(offers.map(x => x.carrierCodes), [["CI"], ["CI"]]);
   assert.deepEqual(offers.map(x => x.stops), [null, null]);
   assert.equal(offers[0].url, "https://flights.china-airlines.com/zh-tw/flights-from-taipei-to-tokyo");
   assert.equal(offers[1].departure, "2030-12-22");
@@ -74,9 +75,24 @@ test("FareThai verifies cross-year dates, excludes nearby airports and preserves
   assert.deepEqual(offers.map(x => [x.price, x.stops]), [[9000, 0], [8100, 1]]);
   assert.equal(offers[0].observedAt, "2030-12-21 00:00");
   assert.equal(offers[0].cabin, null);
+  assert.equal(offers[0].carrierCodes, undefined);
   assert.equal(offers[0].returnDate, "2031-01-01");
   assert.equal(offers[0].url, "https://farethai.com/flights/tpe-nrt/");
   assert.deepEqual(sources[1], { name: "FareThai", status: "ok", count: 2 });
+});
+
+test("FareThai takes explicit carrier codes only from the verified row and preserves an unknown cabin", async () => {
+  for (const [param, expected] of [
+    ["7C&amp;airline=7C", ["7C"]], ["MM&amp;airline=GK", ["MM", "GK"]],
+    ["123", undefined], ["12", undefined], ["TR&amp;airline=INVALID", undefined]
+  ]) {
+    const tagged = row.replace("rdate=2031-01-01", "rdate=2031-01-01&amp;airline=" + param);
+    const { offers } = await fixture(chinaPage([]), header + tagged);
+    assert.deepEqual(offers[0].carrierCodes, expected);
+    assert.equal(offers[0].airline, "測試航空");
+    assert.equal(offers[0].cabin, null);
+    assert.equal(offers[0].taxes, undefined);
+  }
 });
 
 test("unreadable pages and network failures do not discard another source's fares", async () => {

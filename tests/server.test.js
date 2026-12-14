@@ -242,3 +242,14 @@ test("successful partner requests are never served from the public cache", async
   assert.ok(JSON.parse(skipped.text).reason);
   assert.equal(calls, 3);
 });
+
+test("local website serves the chart, hero and airline icons offline with matching content types", async () => {
+  const server = createServer({ env: {}, fetchImpl: () => assert.fail("no external requests") });
+  for (const [path, mime] of [["flight.jpg","image/jpeg"], ["airlines/BR.png","image/png"],
+    ["airlines/7C.png","image/png"], ["chart.js","text/javascript"], ["compare.js","text/javascript"]]) {
+    const result = await request(server, "/assets/" + path);
+    assert.equal(result.status,200);
+    assert.equal(result.headers["content-type"].split(";")[0],mime);
+    if (mime.startsWith("image/")) assert.match(result.headers["cache-control"], /max-age=/);
+  }
+});

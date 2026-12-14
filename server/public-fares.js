@@ -74,7 +74,7 @@ function parseChinaAirlines(html, {origin, destination, cabin = 'economy'}) {
       }
     }
   }
-  return offers.map(offer => ({...offer, airline: '中華航空', cabin: cabins[cabin], stops: null}));
+  return offers.map(offer => ({...offer, airline: '中華航空', carrierCodes: ['CI'], cabin: cabins[cabin], stops: null}));
 }
 
 function parseFareThai(html, {origin, destination}) {
@@ -100,13 +100,15 @@ function parseFareThai(html, {origin, destination}) {
         params.get('acity')?.toUpperCase() !== destination) continue;
     const departure = params.get('ddate');
     const returnDate = params.get('rdate');
+    const carriers = [...new Set(params.getAll('airline'))];
+    const identified = carriers.length && carriers.every(code => /^[A-Z0-9]{2}$/.test(code) && /[A-Z]/.test(code));
     const dates = cells[0].match(/<td>(\d\d?)\/(\d\d?)（.） → (\d\d?)\/(\d\d?)（.）<br><span class="muted">(\d{4}) 年/u);
     if (!dates || !validDate(departure) || !validDate(returnDate) ||
         !departure.startsWith(dates[5]) ||
         +dates[1] !== +departure.slice(5, 7) || +dates[2] !== +departure.slice(-2) ||
         +dates[3] !== +returnDate.slice(5, 7) || +dates[4] !== +returnDate.slice(-2)) continue;
     offers.push({
-      departure, returnDate,
+      departure, returnDate, ...(identified ? {carrierCodes: carriers} : {}),
       airline, cabin: null, observedAt, price: Number(amount.replaceAll(',', '')),
       stops: stops[1] === '直飛' ? 0 : Number(stops[2])
     });

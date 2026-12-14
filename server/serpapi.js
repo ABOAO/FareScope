@@ -53,13 +53,38 @@ function googleLink(value) {
 
 function describeFlight(flight) {
   const place = airport => [airport.name, airport.id, airport.time].filter(Boolean).join(" ");
-  return `${place(flight.departure_airport)} → ${place(flight.arrival_airport)} · ${flight.airline} ${flight.flight_number || ""}`.trim();
+  const operator = flight.plane_and_crew_by ? `（由${flight.plane_and_crew_by}執飛）` : "";
+  return `${place(flight.departure_airport)} → ${place(flight.arrival_airport)} · ${flight.airline} ${flight.flight_number || ""}${operator}`.trim();
+}
+
+function carrierCode(number) {
+  if (typeof number !== "string") return null;
+  const match = number.trim().toUpperCase().match(/^([A-Z][A-Z0-9]|[0-9][A-Z])\s*\d{1,4}$/);
+  return match?.[1] || null;
+}
+
+function marketingAirlines(flights, marketedAs) {
+  const flightCodes = flights.map(f => carrierCode(f.flight_number));
+  const names = flights.map(f => f.airline.trim());
+  // A seller may market the same flights under different codeshare numbers.
+  // Do not combine a partial list of that seller's numbers with the base itinerary.
+  if (marketedAs != null && !Array.isArray(marketedAs)) return { airline: "行銷航空待確認" };
+  const hasSellerNumbers = Array.isArray(marketedAs) && marketedAs.length > 0;
+  const codes = hasSellerNumbers ? marketedAs.map(carrierCode) : flightCodes;
+  if (codes.length !== flights.length || codes.includes(null)) {
+    return { airline: hasSellerNumbers ? "行銷航空待確認" : [...new Set(names)].join("、") };
+  }
+  const carrierCodes = [...new Set(codes)];
+  const labels = carrierCodes.map(code => names[flightCodes.indexOf(code)] || code);
+  const airline = labels.map((label, i) => labels.indexOf(label) !== labels.lastIndexOf(label)
+    ? `${label}（${carrierCodes[i]}）` : label).join("、");
+  return { airline, carrierCodes };
 }
 
 function collectOffers(options, outbound, inbound, url, cabin) {
   const outboundStops = outbound.flights.length - 1;
   const returnStops = inbound.flights.length - 1;
-  const airline = [...new Set([...outbound.flights, ...inbound.flights].map(f => f.airline))].join("、");
+  const flights = [...outbound.flights, ...inbound.flights];
   const duration = Number.isInteger(outbound.total_duration) && outbound.total_duration > 0
     ? outbound.total_duration : null;
   const itinerary = [
@@ -80,10 +105,13 @@ function collectOffers(options, outbound, inbound, url, cabin) {
     if (/mixed cabin|混艙|混合艙/i.test(title) ||
         (title.match(cabinNames) || []).some(name => !cabins[cabin].test(name))) continue;
     const baggage = Array.isArray(fare.baggage_prices) ? fare.baggage_prices.join("、") : "";
-    const details = [...itinerary, fare.option_title, baggage].filter(Boolean).join("\n");
+    const carriers = marketingAirlines(flights, fare.marketed_as);
+    const marketed = Array.isArray(fare.marketed_as) && fare.marketed_as.length
+      ? `此售票方案的行銷班號為 ${fare.marketed_as.join("、")}` : "";
+    const details = [...itinerary, marketed, fare.option_title, baggage].filter(Boolean).join("\n");
     // Google displays the total for all selected passengers, not a unit fare.
     offers.push({
-      seller: fare.book_with.trim(), airline, price: fare.price, duration,
+      seller: fare.book_with.trim(), ...carriers, price: fare.price, duration,
       stops: Math.max(outboundStops, returnStops), outboundStops, returnStops, url, details,
       departureTime: outbound.flights[0].departure_airport.time, returnTime: inbound.flights[0].departure_airport.time
     });

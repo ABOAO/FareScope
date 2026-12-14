@@ -54,6 +54,11 @@ function bookingLink(value) {
   return link.hostname && !link.username && !link.password ? value : null;
 }
 
+function carrierCode(carrier) {
+  const code = typeof carrier.iata === "string" ? carrier.iata.trim().toUpperCase() : "";
+  return /^(?:[A-Z][A-Z0-9]|[0-9][A-Z])$/.test(code) ? code : null;
+}
+
 function describeLeg(results, legId, from, to, date, cabinClass) {
   const { legs, places, carriers, segments } = results;
   const leg = legs?.[legId];
@@ -68,6 +73,8 @@ function describeLeg(results, legId, from, to, date, cabinClass) {
     ? leg.durationInMinutes : null;
   const lines = [];
   const airlines = new Set();
+  const codes = new Set();
+  const listed = Array.isArray(leg.marketingCarrierIds) ? leg.marketingCarrierIds : [];
   const airport = place => [place?.name, place?.iata].filter(Boolean).join(" ");
   const flights = ids.map(id => segments?.[id]);
   if (flights.length === 0 && stops === 0) flights.push(leg);
@@ -81,15 +88,27 @@ function describeLeg(results, legId, from, to, date, cabinClass) {
     const destination = airport(places[flight.destinationPlaceId]);
     const departure = localTime(flight.departureDateTime);
     const arrival = localTime(flight.arrivalDateTime);
-    const carrier = carriers?.[flight.marketingCarrierId ?? leg.marketingCarrierIds?.[0]];
+    // A leg can contain several airlines. The first one need not market this segment.
+    const id = flight.marketingCarrierId || (listed.length === 1 ? listed[0] : null);
+    const carrier = id != null ? carriers?.[id] : null;
     const operator = carriers?.[flight.operatingCarrierId]?.name;
-    if (!origin || !destination || !departure || !arrival || !carrier?.name) return null;
-    airlines.add(carrier.name);
-    const number = flight.marketingFlightNumber ? ` ${carrier.iata || ""}${flight.marketingFlightNumber}` : "";
-    const operated = operator && operator !== carrier.name ? `（由${operator}執飛）` : "";
-    lines.push(`${origin} ${departure} → ${destination} ${arrival} · ${carrier.name}${number}${operated}`);
+    if (!origin || !destination || !departure || !arrival) return null;
+    if (!carrier && (id != null || !listed.length)) return null;
+    if (!carrier) codes.add(null);
+    const names = [];
+    for (const marketing of carrier ? [carrier] : listed.map(code => carriers?.[code])) {
+      if (typeof marketing?.name !== "string" || !marketing.name.trim()) return null;
+      names.push(marketing.name.trim());
+      airlines.add(marketing.name.trim());
+      codes.add(carrierCode(marketing));
+    }
+    const code = carrier && carrierCode(carrier);
+    const number = code && flight.marketingFlightNumber ? ` ${code}${flight.marketingFlightNumber}` : "";
+    const operated = operator && operator !== carrier?.name ? `（由${operator}執飛）` : "";
+    const label = carrier ? names[0] : `此程航空為${names.join("、")}，此段行銷航空待確認`;
+    lines.push(`${origin} ${departure} → ${destination} ${arrival} · ${label}${number}${operated}`);
   }
-  return { airlines, lines, stops, duration, departure: localTime(flights[0].departureDateTime) };
+  return { airlines, codes, lines, stops, duration, departure: localTime(flights[0].departureDateTime) };
 }
 
 function collectOffers(results, query, cabinClass) {
@@ -104,6 +123,7 @@ function collectOffers(results, query, cabinClass) {
     const stops = Math.max(outbound.stops, inbound.stops);
     if (direct && stops !== 0) continue;
     const airline = [...new Set([...outbound.airlines, ...inbound.airlines])].join("、");
+    const codes = new Set([...outbound.codes, ...inbound.codes]);
     const details = [
       "去程（機場當地時間）", ...outbound.lines, "回程（機場當地時間）", ...inbound.lines,
       "Skyscanner 依指定艙等查詢，部分航段未列艙等，請在售票頁逐段確認。"
@@ -127,6 +147,7 @@ function collectOffers(results, query, cabinClass) {
       }
       offers.push({
         seller, airline, price, duration: outbound.duration, stops, url, details: details + notice,
+        ...(!codes.has(null) && { carrierCodes: [...codes] }),
         outboundStops: outbound.stops, returnStops: inbound.stops,
         departureTime: outbound.departure, returnTime: inbound.departure
       });

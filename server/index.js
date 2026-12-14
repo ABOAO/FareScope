@@ -10,7 +10,10 @@ const skyscanner = require("./skyscanner");
 const serpapi = require("./serpapi");
 
 const root = path.resolve(__dirname, "..");
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const types = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png"
+};
 const json = (res, status, data) => {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(data));
@@ -80,14 +83,15 @@ function createServer({ env = process.env, fetchImpl = globalThis.fetch } = {}) 
       if (pathname.startsWith("/api/")) return await search(req, res, pathname.slice(5));
       const file = pathname === "/" ? "/index.html" : pathname;
       if (!["GET", "HEAD"].includes(req.method) ||
-          !/^\/(?:index\.html|demo\.html|assets\/[a-z0-9-]+\.(?:js|css|svg))$/.test(file)) {
+          !/^\/(?:index\.html|demo\.html|assets\/(?:[a-z0-9-]+\.(?:js|css|svg)|flight\.jpg|airlines\/[A-Z0-9]{2}\.png))$/.test(file)) {
         return json(res, 404, { error: "查無頁面。" });
       }
       let content = await readFile(path.join(root, file));
       if (file === "/index.html") {
         content = content.toString().replace('data-providers=""', `data-providers="${active.join(",")}"`);
       }
-      res.writeHead(200, { "Content-Type": types[path.extname(file)] + "; charset=utf-8" });
+      if (/\.(?:svg|jpg|png)$/.test(file)) res.setHeader("Cache-Control", "public, max-age=86400");
+      res.writeHead(200, { "Content-Type": types[path.extname(file)], "Content-Length": Buffer.byteLength(content) });
       res.end(content);
     } catch (error) {
       json(res, error.code === "ENOENT" ? 404 : 500, { error: "無法完成請求。" });

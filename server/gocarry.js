@@ -42,11 +42,17 @@ function parseCard(card, { origin, destination, adults = 1 }, direct) {
       !dates || !validDate(dates[1]) || !validDate(dates[2]) || dates[1] > dates[2]) return null;
 
   const airline = card.match(/deal-airline-chip">([^<]{1,100})<\/span>/)?.[1].trim() || "";
+  // The airline chip can include an explicit two-character marketing code.
+  // Other labels on this card refer to the seller or to estimates.
+  const codes = [...airline.matchAll(/\(([A-Z0-9]{2})\)/g)].map(match => match[1]);
+  if (/^[A-Z0-9]{2}$/.test(airline)) codes.push(airline);
+  const carrierCodes = [...new Set(codes.filter(code => /[A-Z]/.test(code)))];
   const source = card.match(/>來源<\/span>\s*<span class="deal-meta-value">([^<]{1,180})<\/span>/)?.[1].trim();
   const observedAt = card.match(/>更新時間<\/span>\s*<span class="deal-meta-value">(\d\d-\d\d \d\d:\d\d)<\/span>/)?.[1];
   return {
     origin, destination, departure: dates[1], returnDate: dates[2], price, seller: name,
-    airline, cabin: null, duration: null, stops: direct ? 0 : null, url: host + path, observedAt,
+    airline, ...(carrierCodes.length ? { carrierCodes } : {}),
+    cabin: null, duration: null, stops: direct ? 0 : null, url: host + path, observedAt,
     details: source ? "GoCarry 所列票價來源為 " + source : ""
   };
 }

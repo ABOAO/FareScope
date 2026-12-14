@@ -203,3 +203,40 @@ test("SerpApi 無效成人數與艙等不送出請求", async () => {
     await assert.rejects(search({ ...query, ...invalid }, { apiKey, fetchImpl: assert.fail }), /無效/);
   }
 });
+
+test("SerpApi 依每家票商的行銷班號區分共掛，排除其他售票和執飛公司", async () => {
+  const pages = fixture();
+  const [outbound, inbound] = pages[2].selected_flights;
+  outbound.flights[0].ticket_also_sold_by = ["其他售票公司"];
+  outbound.flights[0].plane_and_crew_by = "執飛航空";
+  inbound.flights[0].airline = "航空乙";
+  pages[2].booking_options[1].together.marketed_as = ["3k 456", "3K567"];
+  const [first, second] = (await run(pages)).offers;
+  assert.deepEqual(first.carrierCodes, ["AB", "BA"]);
+  assert.equal(first.airline, "航空甲、航空乙");
+  assert.match(first.details, /由執飛航空執飛/);
+  assert.deepEqual(second.carrierCodes, ["3K"]);
+  assert.equal(second.airline, "3K");
+  assert.match(second.details, /行銷班號為 3k 456、3K567/);
+});
+
+test("SerpApi 轉機行銷航空按完整行程去重，缺任一段代碼時不送部分代碼", async () => {
+  const pages = fixture();
+  const home = pages[2].selected_flights[1];
+  home.flights = [
+    { ...segment("NRT", "KIX", query.returnDate, "JX 456"), airline: "航空乙" },
+    segment("KIX", "TPE", query.returnDate, "AB 789")
+  ];
+  pages[1].other_flights = [home];
+  const criteria = { ...query, direct: false };
+  const [offer] = (await run(structuredClone(pages), criteria)).offers;
+  assert.deepEqual(offer.carrierCodes, ["AB", "JX"]);
+  assert.equal(offer.airline, "航空甲、航空乙");
+  home.flights[0].flight_number = "1234";
+  pages[2].booking_options[1].together.marketed_as = ["AB 123", "AB 789"];
+  const [missing, partial] = (await run(pages, criteria)).offers;
+  assert.ok(!Object.hasOwn(missing, "carrierCodes"));
+  assert.equal(missing.airline, "航空甲、航空乙");
+  assert.ok(!Object.hasOwn(partial, "carrierCodes"));
+  assert.equal(partial.airline, "行銷航空待確認");
+});
