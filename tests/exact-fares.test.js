@@ -381,3 +381,110 @@ test("雄獅仍在查詢、人數艙等日期不符或網址被改動時不讀�
   doc.title = "Just a moment...";
   assert.equal(extract(query, doc).sources[0].status, "blocked");
 });
+
+// KAYAK and Wego cards were read in Chrome on 2026-12-15 (TPE-NRT, 3/12-3/16 in
+// the live run). Their dates are moved to this file's query.
+function kayakPage(cards, { href = urlFor("kayak"), heading = ["來回 台北 東京 3月11日 週四 3月19日 週五 2位旅客 經濟艙",
+  "這裡顯示的是每人價格，不包含行李費。"], done = true } = {}) {
+  return {
+    location: { href }, title: "TPE 到 NRT, 3月11日 – 3月19日",
+    get body() { throw Error("do not read account navigation or the whole document"); },
+    querySelector: selector => selector === '[role="progressbar"].skp2-hidden' ? (done ? {} : null) : assert.fail(selector),
+    querySelectorAll(selector) {
+      if (selector.includes("captcha")) return [];
+      if (selector === ".Wa9L, .OrUx-daybase") return heading.map(innerText => ({ innerText, getClientRects: () => [{}] }));
+      if (selector === ".nrc6") return cards.map(c => ({ innerText: c.text, getClientRects: () => [{}],
+        querySelectorAll: s => s === 'img[src*="/provider-logos/airlines/"]' ? c.logos.map(file => ({
+          getAttribute: () => "https://content.r9cdn.net/rimg/provider-logos/airlines/v/" + file + "?crop=false" })) : assert.fail(s) }));
+      throw Error("unexpected selector " + selector);
+    }
+  };
+}
+const kayakDirect = { logos: ["IT.tw.png", "TR.png"], text: "比較 13:30 – 17:30 TPE臺灣桃園國際機場 - NRT成田國際機場 直飛 3小時00​分鐘 " +
+  "12:10 – 15:25 NRT成田國際機場 - TPE臺灣桃園國際機場 直飛 4小時15​分鐘 台灣虎航、酷航 NT$9,955 ／人 總價NT$19,910 經濟艙 選擇" };
+const kayakSelf = { logos: ["MM.png", "GK.png", "MM.png"], text: "比較 自行轉機 15:20 – 22:25 TPE臺灣桃園國際機場 - NRT成田國際機場 轉機1次 OKA " +
+  "轉機時間：2小時15​分鐘​，在沖繩 那霸機場 (OKA)自行轉機 6小時05​分鐘 22:05 – 01:25+1 NRT成田國際機場 - TPE臺灣桃園國際機場 " +
+  "直飛 4小時20​分鐘 樂桃航空、捷星日本航空 NT$9,525 ／人 總價NT$19,050 經濟艙 選擇" };
+
+test("KAYAK 採用全部成人的總價，核對每人價格、兩程機場、轉機和艙等，不標示含稅與售票網站", () => {
+  const { offers, sources } = extract(query, kayakPage([kayakDirect, kayakSelf,
+    { ...kayakDirect, text: kayakDirect.text.replace("總價NT$19,910", "總價NT$29,910") },
+    { ...kayakDirect, text: kayakDirect.text.replace("經濟艙 選擇", "商務艙 選擇") },
+    { ...kayakDirect, text: kayakDirect.text.replace(" 總價NT$19,910", "") },
+    { ...kayakDirect, text: kayakDirect.text.replace("NRT成田國際機場 - TPE", "HND羽田機場 - TPE") }]));
+  assert.deepEqual(sources, [{ name: "KAYAK", status: "ok", count: 2 }]);
+  assert.deepEqual(offers.map(o => [o.airline, o.price, o.outboundStops, o.returnStops, o.stops, o.duration,
+    o.departureTime, o.returnTime, o.carrierCodes, o.taxes]), [
+    ["台灣虎航、酷航", 19910, 0, 0, 0, 180, "2027-03-11 13:30", "2027-03-19 12:10", ["IT", "TR"], undefined],
+    ["樂桃航空、捷星日本航空", 19050, 1, 0, 1, 365, "2027-03-11 15:20", "2027-03-19 22:05", ["MM", "GK"], undefined]
+  ]);
+  assert.ok(offers.every(o => o.seller === "KAYAK" && o.url === urlFor("kayak") && !o.outboundOnly));
+  assert.equal(offers[1].details, "去程 2027-03-11 15:20 TPE → 22:25 NRT · 6 小時 5 分 · 轉機 1 次\n" +
+    "回程 2027-03-19 22:05 NRT → 01:25+1 TPE · 4 小時 20 分 · 直飛\n" +
+    "KAYAK 列出每人 NT$9,525，2 位成人總價 NT$19,050。票卡未註明售票網站與是否含稅，不含行李費。此行程需自行轉機。");
+  const direct = { ...query, direct: true };
+  assert.deepEqual(extract(direct, kayakPage([kayakDirect, kayakSelf], { href: urlFor("kayak", direct) })).offers.map(o => o.price), [19910]);
+  assert.equal(extract(query, kayakPage([kayakDirect], { done: false })).sources[0].status, "empty");
+  for (const heading of [["來回 台北 東京 3月11日 3月19日 3位旅客 經濟艙", "這裡顯示的是每人價格"],
+    ["來回 台北 東京 3月12日 3月19日 2位旅客 經濟艙", "這裡顯示的是每人價格"], ["來回 台北 東京 3月11日 3月19日 2位旅客 經濟艙", "顯示價格為所有乘客的總價格"]]) {
+    assert.equal(extract(query, kayakPage([kayakDirect], { heading })).sources[0].status, "empty");
+  }
+  assert.deepEqual(extract(query, kayakPage([kayakDirect], { href: urlFor("kayak").replace("/2adults", "/3adults") })), { offers: [], sources: [] });
+});
+
+function wegoPage(cards, { href = urlFor("wego") + "&payment_methods=7%2C8%2C10%2C15%2C209", heading = [["2 位成人"], ["經濟艙"],
+  ["台北桃園國際機場 (TPE)"], ["東京成田國際機場 (NRT)"], ["", "2027年3月11日（週四）"], ["", "2027年3月19日（週五）"]], done = true } = {}) {
+  const ids = ["leg-departure-airport-code", "leg-arrival-airport-code", "depart-time", "arrive-time", "duration", "leg-overnight", "leg-airline-name"];
+  return {
+    location: { href }, title: "機票比價 |【玩够】Wego.tw",
+    get body() { throw Error("do not read account navigation or the whole document"); },
+    querySelector: selector => selector === '[data-testid="progressBarInner"][aria-valuenow="100"]' ? (done ? {} : null) : assert.fail(selector),
+    querySelectorAll(selector) {
+      if (selector.includes("captcha")) return [];
+      if (selector.startsWith('[data-testid="selectedAirportChips"]')) {
+        return heading.map(([innerText, value]) => ({ innerText, value, getClientRects: () => [{}] }));
+      }
+      if (selector === '[data-testid="trip-card"]') return cards.map(c => ({
+        getClientRects: () => [{}], getAttribute: name => name === "data-trip-id" ? "b0f20afb87f2fe0fmsr:" + c.trip : null,
+        querySelector: s => s === '[data-testid="price"]' ? { getAttribute: () => c.amount } :
+          s === '[data-pw="tripCard_priceType"]' ? { innerText: c.type || "每人" } : s === '[data-pw="tripCard_fareInfo"]' ? { innerText: c.fare } : null,
+        querySelectorAll: s => s === '[data-testid="leg-view"]' ? c.legs.map(leg => ({
+          querySelector: t => { const i = ids.findIndex(id => t === '[data-testid="' + id + '"]'); return i >= 0 && leg[i] ? { innerText: leg[i] } : null; },
+          querySelectorAll: t => t === '[data-testid="stopover-airport"]' ? Array.from({ length: leg[7] }) : assert.fail(t)
+        })) : assert.fail(s)
+      }));
+      throw Error("unexpected selector " + selector);
+    }
+  };
+}
+const wegoDirect = { trip: "IT202~11~1330~1730=GK11~19~2225~0130", amount: "9808", fare: "從 6 個網站", legs: [
+  ["TPE", "NRT", "13:30", "17:30", "3小時", "", "台灣虎航", 0], ["NRT", "TPE", "22:25", "01:30", "4小時5分鐘", "+1", "捷星日本", 0]] };
+const wegoStop = { trip: "TR874~11~1425~1830=MM304~19~0730~0910-MM27~19~1525~1755", amount: "9992", fare: "Waya", legs: [
+  ["TPE", "NRT", "14:25", "18:30", "3小時5分鐘", "", "酷航", 0], ["NRT", "TPE", "07:30", "17:55", "11小時25分鐘", "", "樂桃航空", 1]] };
+
+test("Wego 以每人價格乘以人數，班號、日期和轉機都要與票卡一致", () => {
+  const { offers, sources } = extract(query, wegoPage([wegoDirect, wegoStop,
+    { ...wegoDirect, trip: "IT202~12~1330~1730=GK11~19~2225~0130" },
+    { ...wegoDirect, trip: "IT202~11~1335~1730=GK11~19~2225~0130" },
+    { ...wegoStop, legs: [wegoStop.legs[0], [...wegoStop.legs[1].slice(0, 7), 0]] },
+    { ...wegoDirect, type: "總價" },
+    { ...wegoDirect, legs: [wegoDirect.legs[0], ["HND", "TPE", ...wegoDirect.legs[1].slice(2)]] }]));
+  assert.deepEqual(sources, [{ name: "Wego 與我旅遊", status: "ok", count: 2 }]);
+  assert.deepEqual(offers.map(o => [o.airline, o.price, o.outboundStops, o.returnStops, o.stops, o.duration,
+    o.departureTime, o.returnTime, o.carrierCodes, o.taxes]), [
+    ["台灣虎航、捷星日本", 19616, 0, 0, 0, 180, "2027-03-11 13:30", "2027-03-19 22:25", ["IT", "GK"], undefined],
+    ["酷航、樂桃航空", 19984, 0, 1, 1, 185, "2027-03-11 14:25", "2027-03-19 07:30", ["TR", "MM"], undefined]
+  ]);
+  assert.ok(offers.every(o => o.seller === "Wego 與我旅遊" && o.url === urlFor("wego")));
+  assert.equal(offers[0].details, "去程 2027-03-11 IT202 13:30 TPE → 17:30 NRT · 3 小時 · 直飛\n" +
+    "回程 2027-03-19 GK11 22:25 NRT → 01:30+1 TPE · 4 小時 5 分 · 直飛\n" +
+    "Wego 列出每人 NT$9,808，此為 2 位成人的總價，比較 6 個網站的報價。票卡未註明是否含稅，Wego 說明價格包含所選付款方式的最低手續費。");
+  assert.match(offers[1].details, /MM304\/MM27 07:30 NRT → 17:55 TPE · 11 小時 25 分 · 轉機 1 次\n.*售票商為 Waya。/);
+  assert.deepEqual(extract({ ...query, direct: true }, wegoPage([wegoDirect, wegoStop])).offers.map(o => o.price), [19616]);
+  assert.equal(extract(query, wegoPage([wegoDirect], { done: false })).sources[0].status, "empty");
+  const swap = (i, value) => [["2 位成人"], ["經濟艙"], ["台北桃園國際機場 (TPE)"], ["東京成田國際機場 (NRT)"],
+    ["", "2027年3月11日（週四）"], ["", "2027年3月19日（週五）"]].map((h, j) => j === i ? value : h);
+  for (const heading of [swap(0, ["3 位成人"]), swap(1, ["商務艙"]), swap(3, ["東京羽田機場 (HND)"]), swap(4, ["", "2027年3月12日（週五）"])]) {
+    assert.equal(extract(query, wegoPage([wegoDirect], { heading })).sources[0].status, "empty");
+  }
+});

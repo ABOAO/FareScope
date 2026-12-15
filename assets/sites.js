@@ -230,6 +230,10 @@
         return build(`/flights/${origin}-${destination}/${departure}/${returnDate}${seat}${party}`,
           direct ? { sort: "price_a", fs: "stops=0" } : { sort: "price_a" }, filtered(route));
       }
+      case "wego":
+        // The results route used by Wego's own search form, cheapest first.
+        return build(`/flights/searches/${origin}-${destination}-${departure}:${destination}-${origin}-${returnDate}` +
+          `/${cabin}/${adults}a:0c:0i`, { sort: "price", order: "asc" });
       case "gocarry":
         return build("/snapshots", {
           trip_mode: "roundtrip", origin, destination, dep_from: departure, ret_to: returnDate,

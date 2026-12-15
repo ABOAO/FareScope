@@ -303,7 +303,9 @@
         providers().length ? "查詢這趟行程的票價" : "查詢 " + q.origin + " → " + q.destination + " 的來回票價";
       const message = error || (request ? "各站回覆後會陸續顯示。" :
         filtered ? "另有 " + filtered + " 筆同日報價，含轉機或未確認直飛的行程。" :
-        !providers().length ? "公開版沒有這組日期的紀錄。可帶入 " + q.departure + " 至 " + q.returnDate + " 到原站查價，或使用本機服務。" :
+        !providers().length ? "公開版只收錄各站已公布的日期，沒有這組日期的紀錄。" +
+          (otherDates.length ? "下方列出 " + otherDates.length + " 筆鄰近日期的參考價。" : "") +
+          "要查這組日期，可安裝 Chrome 擴充功能、帶入 " + q.departure + " 至 " + q.returnDate + " 到原站查價，或使用本機服務。" :
         "未取得票價不代表沒有航班。請至原站核對。");
       $("empty").append(node("h3", "", headline), node("p", "muted", message));
       if (!error && !request) {
@@ -328,6 +330,9 @@
             a.className = id === "travel4u" ? "button" : "button secondary";
             primary.append(a);
           } else links.append(a);
+        }
+        if (!providers().length && otherDates.length) {
+          primary.append(button("看鄰近日期 ↓", () => $("flexible").scrollIntoView({ block: "start" }), "button secondary"));
         }
         if (pages && !providers().length) primary.append(button("用本機查這組日期", lookupLocal, "button secondary"));
         if (!q.direct && globalThis.FarePaste) primary.append(button("貼上山富結果", openImport, "button secondary"));

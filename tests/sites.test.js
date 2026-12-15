@@ -154,6 +154,9 @@ test("provider links use the requested number of adults and each site's cabin co
       assert.equal(expedia.get("options"), "cabinclass:" + seat);
       assert.equal(url("kayak", change).pathname, "/flights/TPE-LAX/2027-03-01/2027-03-15" +
         (cabin === "economy" ? "" : "/" + seat) + (adults === 1 ? "" : "/" + adults + "adults"));
+      assert.equal(url("wego", change).pathname,
+        "/flights/searches/TPE-LAX-2027-03-01:LAX-TPE-2027-03-15/" + cabin + "/" + adults + "a:0c:0i");
+      assert.deepEqual(Object.fromEntries(params("wego", change)), { sort: "price", order: "asc" });
       const google = Buffer.from(params("google", change).get("tfs"), "base64url");
       assert.equal(google.toString("latin1").match(/\x40\x01/g).length, adults);
       assert.ok(google.includes(Buffer.from([72, index + 1])));
@@ -161,7 +164,7 @@ test("provider links use the requested number of adults and each site's cabin co
         const { fields } = result(site.id, change);
         return fields.includes("人數") && fields.includes("艙等");
       });
-      assert.equal(complete.length, cases.length + 3);
+      assert.equal(complete.length, cases.length + 4);
     }
   }
   for (const site of sites) {

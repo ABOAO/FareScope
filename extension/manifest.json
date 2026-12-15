@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "FareScope 公開票價查詢",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "110",
-  "description": "在 FareScope 按下查詢後，讀取 Google 航班、山富旅遊、Trip.com、易遊網、雄獅旅遊、FunTime、LINE 旅遊和易飛旅遊公開顯示的票價。",
+  "description": "在 FareScope 按下查詢後，讀取 Google 航班、山富旅遊、KAYAK、Trip.com、易遊網、雄獅旅遊、Wego、FunTime、LINE 旅遊和易飛旅遊公開顯示的票價。",
   "permissions": ["scripting"],
   "host_permissions": [
     "https://www.google.com/*", "https://www.travel4u.com.tw/*",
     "https://tw.trip.com/*", "https://flight.eztravel.com.tw/*", "https://flight.liontravel.com/*",
+    "https://www.tw.kayak.com/*", "https://www.wego.tw/*",
     "https://www.funtime.com.tw/*", "https://travel.line.me/*", "https://ed.ezfly.com/*"
   ],
   "background": { "service_worker": "worker.js" },

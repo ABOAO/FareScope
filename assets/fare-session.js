@@ -6,7 +6,7 @@
   const fares = typeof module === "undefined" ? globalThis.Fares : require("./fares");
   const { linkFor, sites } = typeof module === "undefined" ? globalThis.FareSites : require("./sites");
   const kinds = { google: "exact", travel4u: "exact", trip: "exact", eztravel: "exact", funtime: "exact", line: "exact", ezfly: "exact",
-    colatour: "exact", lion: "exact", jal: "portal", cathay: "portal", starlux: "portal", koreanair: "portal" };
+    colatour: "exact", lion: "exact", kayak: "exact", wego: "exact", jal: "portal", cathay: "portal", starlux: "portal", koreanair: "portal" };
   const allowed = new Map(sites.filter(s => kinds[s.id]).map(s => [s.name, s]));
   const storeKey = "FareScope.public.v1";
   const ttl = 10 * 60_000;

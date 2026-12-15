@@ -11,7 +11,7 @@
 
   // Sites the extension reads in a background tab, and agencies it asks
   // with their own search request. Anything else in an event is ignored.
-  const tabs = ["google", "travel4u", "trip", "eztravel", "lion"];
+  const tabs = ["google", "travel4u", "kayak", "trip", "eztravel", "lion", "wego"];
   const agencies = ["funtime", "line", "ezfly"];
   const ids = [...tabs, ...agencies];
 

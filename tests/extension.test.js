@@ -26,6 +26,7 @@ test("manifest limits the bridge to FareScope and grants only the public search 
   assert.deepEqual(manifest.permissions, ["scripting"]);
   assert.deepEqual(manifest.host_permissions, ["https://www.google.com/*", "https://www.travel4u.com.tw/*",
     "https://tw.trip.com/*", "https://flight.eztravel.com.tw/*", "https://flight.liontravel.com/*",
+    "https://www.tw.kayak.com/*", "https://www.wego.tw/*",
     "https://www.funtime.com.tw/*", "https://travel.line.me/*", "https://ed.ezfly.com/*"]);
   assert.deepEqual(manifest.content_scripts.map(script => script.matches), [["https://aboao.github.io/FareScope/*"]]);
   assert.equal(manifest.content_scripts[0].all_frames, false);
@@ -121,8 +122,9 @@ function channel() {
 }
 
 const hosts = { "www.google.com": "Google 航班", "www.travel4u.com.tw": "山富旅遊", "tw.trip.com": "Trip.com",
-  "flight.eztravel.com.tw": "易遊網 ezTravel", "flight.liontravel.com": "雄獅旅遊" };
-const tabSites = ["google", "travel4u", "trip", "eztravel", "lion"];
+  "flight.eztravel.com.tw": "易遊網 ezTravel", "flight.liontravel.com": "雄獅旅遊", "www.tw.kayak.com": "KAYAK",
+  "www.wego.tw": "Wego 與我旅遊" };
+const tabSites = ["google", "travel4u", "kayak", "trip", "eztravel", "lion", "wego"];
 
 function worker({ changeTab, readResult, fetchImpl } = {}) {
   const created = [], removed = [], scripts = [], fetched = [];
@@ -212,7 +214,7 @@ test("the worker opens only the generated background URLs, streams each site, se
   assert.ok(result.offers.every(o => o.price === 35000 && !o.unrelated));
   assert.deepEqual(result.sources.slice(0, tabSites.length).map(s => s.name), tabSites.map(id => sites.find(s => s.id === id).name));
   assert.deepEqual(result.partials.flatMap(p => p.offers).map(o => o.url).sort(), [...expected].sort());
-  assert.deepEqual(w.removed.sort(), [10, 11, 12, 13, 14]);
+  assert.deepEqual(w.removed.sort((a, b) => a - b), tabSites.map((_, i) => 10 + i));
 });
 
 test("verification, changed routes and tabs taken over by the user are never read or closed", async () => {
@@ -220,7 +222,7 @@ test("verification, changed routes and tabs taken over by the user are never rea
     tab => ({ ...tab, url: "https://www.google.com/sorry/index" }),
     tab => ({ ...tab, url: "https://www.travel4u.com.tw/member/login" }),
     tab => ({ ...tab, url: tab.url.replace("tfs=", "tfs=changed").replace("adult=1", "adult=2").replace("adults=1", "adults=2")
-      .replace("Adt=1", "Adt=2") }),
+      .replace("Adt=1", "Adt=2").replace("sort=price", "sort=best") }),
     tab => ({ ...tab, active: true }),
     (tab, tabs) => { tabs.onActivated.send({ tabId: tab.id }); return tab; }
   ]) {
@@ -238,9 +240,9 @@ test("the worker retries loading results and preserves an independent blocked st
     return { offers: [], sources: [{ name: result.sources[0].name, status: id === 10 ? "empty" : "blocked", count: 0 }] };
   } });
   const result = await w.request();
-  assert.deepEqual(result.sources.slice(0, tabSites.length).map(s => s.status), ["ok", "blocked", "blocked", "blocked", "blocked"]);
+  assert.deepEqual(result.sources.slice(0, tabSites.length).map(s => s.status), ["ok", ...tabSites.slice(1).map(() => "blocked")]);
   assert.equal(result.offers.length, 1);
-  assert.equal(w.scripts.length, 6);
+  assert.equal(w.scripts.length, tabSites.length + 1);
 });
 
 test("repeated empty results stop after the bounded wait and only the search tabs are cleaned up", async () => {
@@ -250,7 +252,7 @@ test("repeated empty results stop after the bounded wait and only the search tab
   const result = await w.request();
   assert.deepEqual(result.sources.slice(0, tabSites.length).map(s => s.status), tabSites.map(() => "empty"));
   assert.ok(w.scripts.length > tabSites.length && w.scripts.length <= tabSites.length * 48);
-  assert.deepEqual(w.removed.sort(), [10, 11, 12, 13, 14]);
+  assert.deepEqual(w.removed.sort((a, b) => a - b), tabSites.map((_, i) => 10 + i));
 });
 
 test("closing FareScope stops opening tabs and posts nothing more than the final result", async () => {

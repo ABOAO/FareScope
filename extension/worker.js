@@ -3,13 +3,18 @@
 importScripts("assets/fares.js", "assets/airports.js", "assets/sites.js", "assets/visible-fares.js",
   "assets/agency-fares.js");
 
-// Each search page is fixed. ezTravel puts the city pair in its path.
+// Each search page is fixed. ezTravel, KAYAK and Wego put the search in the path.
+// KAYAK needs longer for a fresh search, so it starts with the first tabs.
 const providers = [
   { id: "google", name: "Google 航班", page: /^https:\/\/www\.google\.com\/travel\/flights\/search$/ },
   { id: "travel4u", name: "山富旅遊", page: /^https:\/\/www\.travel4u\.com\.tw\/flight\/search\/$/ },
+  { id: "kayak", name: "KAYAK", limit: 55000,
+    page: /^https:\/\/www\.tw\.kayak\.com\/flights\/[A-Z]{3}-[A-Z]{3}\/\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d(?:\/(?:premium|business|first))?(?:\/\d{1,2}adults)?$/ },
   { id: "trip", name: "Trip.com", page: /^https:\/\/tw\.trip\.com\/flights\/showfarefirst$/ },
   { id: "eztravel", name: "易遊網 ezTravel", page: /^https:\/\/flight\.eztravel\.com\.tw\/tickets-roundtrip-[A-Z]{3}-[A-Z]{3}\/$/ },
-  { id: "lion", name: "雄獅旅遊", page: /^https:\/\/flight\.liontravel\.com\/search$/ }
+  { id: "lion", name: "雄獅旅遊", page: /^https:\/\/flight\.liontravel\.com\/search$/ },
+  { id: "wego", name: "Wego 與我旅遊", limit: 40000,
+    page: /^https:\/\/www\.wego\.tw\/flights\/searches\/[A-Z]{3}-[A-Z]{3}-\d{4}-\d\d-\d\d:[A-Z]{3}-[A-Z]{3}-\d{4}-\d\d-\d\d\/[a-z_]+\/\d{1,2}a:0c:0i$/ }
 ];
 const empty = (name, status) => ({ offers: [], sources: [{ name, status, count: 0 }] });
 const pause = () => new Promise(resolve => setTimeout(resolve, 800));
@@ -62,7 +67,7 @@ function accepted(result, query, name, url) {
   return { offers, sources: [{ name, status: offers.length ? "ok" : "empty", count: offers.length }] };
 }
 
-async function readTab({ id, name, page }, query, caller, until) {
+async function readTab({ id, name, page, limit = tabLimit }, query, caller, until) {
   const site = FareSites.sites.find(item => item.id === id);
   const { url } = FareSites.linkFor(site, query);
   const expected = new URL(url);
@@ -73,7 +78,7 @@ async function readTab({ id, name, page }, query, caller, until) {
   let takenOver = false;
   const activated = info => { if (info.tabId === tabId) takenOver = true; };
   chrome.tabs.onActivated.addListener(activated);
-  const deadline = Math.min(Date.now() + tabLimit, until);
+  const deadline = Math.min(Date.now() + limit, until);
   try {
     const opened = await chrome.tabs.create({ url, active: false, windowId: caller.windowId });
     tabId = opened.id;

@@ -12,9 +12,16 @@
     const trip = location.origin === "https://tw.trip.com" && location.pathname === "/flights/showfarefirst";
     const ez = location.origin === "https://flight.eztravel.com.tw" && /^\/tickets-roundtrip-[A-Z]{3}-[A-Z]{3}\/$/.test(location.pathname);
     const lion = location.origin === "https://flight.liontravel.com" && location.pathname === "/search";
-    const name = mountain ? "山富旅遊" : google ? "Google 航班" : trip ? "Trip.com" : ez ? "易遊網 ezTravel" : "雄獅旅遊";
+    // KAYAK and Wego carry the whole search in the path.
+    const kayak = location.origin === "https://www.tw.kayak.com" && location.pathname === "/flights/" + origin + "-" + destination +
+      "/" + departure + "/" + returnDate + (cabin === "economy" ? "" : "/" + { premium_economy: "premium", business: "business",
+      first: "first" }[cabin]) + (adults === 1 ? "" : "/" + adults + "adults");
+    const wego = location.origin === "https://www.wego.tw" && location.pathname === "/flights/searches/" + origin + "-" + destination +
+      "-" + departure + ":" + destination + "-" + origin + "-" + returnDate + "/" + cabin + "/" + adults + "a:0c:0i";
+    const name = mountain ? "山富旅遊" : google ? "Google 航班" : trip ? "Trip.com" : ez ? "易遊網 ezTravel" : lion ? "雄獅旅遊"
+      : kayak ? "KAYAK" : "Wego 與我旅遊";
     const result = (status, offers = []) => ({ offers, sources: [{ name, status, count: offers.length }] });
-    if (!mountain && !google && !trip && !ez && !lion) return { offers: [], sources: [] };
+    if (!mountain && !google && !trip && !ez && !lion && !kayak && !wego) return { offers: [], sources: [] };
     const compact = s => s.replace(/\s+/g, " ").trim();
     const visible = selector => Array.from(doc.querySelectorAll(selector)).filter(node => node.getClientRects().length);
     const textOf = selector => compact(visible(selector).map(node => node.innerText).join(" "));
@@ -25,7 +32,12 @@
       : google ? textOf('[role="search"], [role="main"], main, footer button')
       : trip ? textOf('[data-testid="trip_info_area"], .new-m-main-tit__content')
       : ez ? textOf(".list-main-title, .list-main-desc, .passenger-select .search-term__content, .cabin-select")
-      : textOf(".breadcrumb, li.active");
+      : lion ? textOf(".breadcrumb, li.active")
+      : kayak ? textOf(".Wa9L, .OrUx-daybase")
+      // Wego's two date fields are inputs.
+      : compact(visible('[data-testid="selectedAirportChips"], [data-testid="from-input-value"], [data-testid="to-input-value"], ' +
+        '[data-testid="searchForm_noOfPassenger"], [data-testid="searchForm_cabinClass"]')
+        .map(node => node.innerText || node.value || "").join(" "));
     if (/驗證碼|異常情況|確認要求確實|請確認您是人類|unusual traffic|verify you are human|captcha|just a moment|challenge validation|request unsuccessful|incapsula|access denied|身分驗證|維護網路安全/i
       .test(doc.title + " " + heading.slice(0, 550)) || visible('iframe[title*="captcha" i], iframe[title*="challenge" i], ' +
         'iframe[src*="captcha-delivery.com"], #DATADOME-CHALLENGE, .g-recaptcha').length) {
@@ -56,16 +68,18 @@
       : trip ? ["dcity", "acity", "dairport", "aairport", "ddate", "rdate", "triptype", "class", "quantity", "adult", "child",
         "infant", "curr"]
       : ez ? ["adults", "children", "infants", "cabintype", "airline", "direct", "dport", "aport", "outbounddate", "inbounddate"]
-      : ["Adt", "ArrCity1", "ArrCity2", "ArrCountry1", "ArrCountry2", "Arrive1", "Arrive2", "Chd", "ClsType", "DepCity1", "DepCity2",
-        "DepCountry1", "DepCountry2", "DepDate1", "DepDate2", "Depart1", "Depart2", "Inf", "NoTrans", "Rtow"];
+      : lion ? ["Adt", "ArrCity1", "ArrCity2", "ArrCountry1", "ArrCountry2", "Arrive1", "Arrive2", "Chd", "ClsType", "DepCity1",
+        "DepCity2", "DepCountry1", "DepCountry2", "DepDate1", "DepDate2", "Depart1", "Depart2", "Inf", "NoTrans", "Rtow"]
+      : kayak ? (query.direct ? ["sort", "fs"] : ["sort"])
+      : ["sort", "order"];
     for (const key of keys) {
       const values = location.searchParams.getAll(key);
       if (values.length !== 1 || (expected && expected.searchParams.get(key) !== values[0])) return result("empty");
       clean.searchParams.set(key, values[0]);
     }
-    // Trip.com does not say in the fare list whether its prices include tax.
+    // Trip.com, KAYAK and Wego do not say on their fare cards whether prices include tax.
     const base = { origin, destination, departure, returnDate, adults, cabin: cabinName, cabinCode: cabin,
-      seller: name, ...(trip ? {} : { taxes: "含稅" }), url: clean.href };
+      seller: name, ...(trip || kayak || wego ? {} : { taxes: "含稅" }), url: clean.href };
     const pending = "回程待選，航空公司、轉機及價格依搭配而變動。";
     const offers = [];
     const reference = (out, price) => ({
@@ -254,6 +268,93 @@
             "\n回程 " + returnDate + " " + legs[1].flights.map(f => f[1] + f[2]).join("/") + " " + row[5] + " " + destination + " → " +
             row[8] + " " + origin + " · " + hours(row[6]) + " · " + say(back, row[7]) +
             "\n雄獅列出每位成人來回含稅價 NT$" + each.toLocaleString("en-US") + "，此為 " + adults + " 位成人的總價。行李與票價規定請至原站確認。"
+        });
+      }
+    } else if (kayak) {
+      // KAYAK cards pair both legs and list the price per person, plus the
+      // total when there are several travellers. Cards do not name the seller.
+      const [, , depMonth, depDay] = departure.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+      const [, , retMonth, retDay] = returnDate.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+      if (!/(?:^| )來回(?: |$)/.test(heading) || !heading.includes(Number(depMonth) + "月" + Number(depDay) + "日") ||
+          !heading.includes(Number(retMonth) + "月" + Number(retDay) + "日") || !heading.includes(cabinName) ||
+          heading.match(/(\d+)位(?:旅客|成人)/)?.[1] !== String(adults) || !heading.includes("這裡顯示的是每人價格")) return result("empty");
+      if (!doc.querySelector('[role="progressbar"].skp2-hidden')) return result("empty");
+      const leg = (from, to) => "(\\d\\d:\\d\\d) – (\\d\\d:\\d\\d(?:\\+\\d)?) " + from + "\\S* - " + to + "\\S* (直飛|轉機(\\d)次)" +
+        "(?: .{0,160}?)? (\\d+)小時(\\d+) 分鐘";
+      const pattern = new RegExp("(?:^| )" + leg(origin, destination) + " " + leg(destination, origin) +
+        " (.{1,60}?) NT\\$([\\d,]+) ／人(?: 總價NT\\$([\\d,]+))? (\\S{2,5}艙)(?: |$)");
+      for (const card of visible(".nrc6")) {
+        const text = compact(card.innerText.replace(/\u200b/g, " "));
+        const row = text.match(pattern);
+        const each = amount(row?.[14] || "");
+        const total = row?.[15] ? amount(row[15]) : null;
+        if (!row || !each || row[16] !== cabinName || (adults > 1 && !total)) continue;
+        // KAYAK rounds the per-person amount. The total is for the whole party.
+        const price = adults > 1 ? total : each;
+        if (Math.abs(price - each * adults) > adults) continue;
+        const out = row[3] === "直飛" ? 0 : Number(row[4]);
+        const back = row[9] === "直飛" ? 0 : Number(row[10]);
+        if (query.direct && (out || back)) continue;
+        const codes = [...new Set(Array.from(card.querySelectorAll('img[src*="/provider-logos/airlines/"]'))
+          .map(img => (img.getAttribute("src") || "").match(/\/([A-Z0-9]{2})(?:\.[a-z]{2})?\.png(?:$|\?)/)?.[1]).filter(Boolean))];
+        const say = count => count === 0 ? "直飛" : "轉機 " + count + " 次";
+        offers.push({
+          ...base, airline: row[13], price, duration: Number(row[5]) * 60 + Number(row[6]), stops: Math.max(out, back),
+          outboundStops: out, returnStops: back, departureTime: departure + " " + row[1], returnTime: returnDate + " " + row[7],
+          ...(codes.length ? { carrierCodes: codes } : {}),
+          details: "去程 " + departure + " " + row[1] + " " + origin + " → " + row[2] + " " + destination + " · " + row[5] + " 小時 " +
+            Number(row[6]) + " 分 · " + say(out) + "\n回程 " + returnDate + " " + row[7] + " " + destination + " → " + row[8] + " " +
+            origin + " · " + row[11] + " 小時 " + Number(row[12]) + " 分 · " + say(back) +
+            "\nKAYAK 列出每人 NT$" + each.toLocaleString("en-US") + (adults > 1 ? "，" + adults + " 位成人總價 NT$" + price.toLocaleString("en-US") : "") +
+            "。票卡未註明售票網站與是否含稅，不含行李費。" + (text.includes("自行轉機") ? "此行程需自行轉機。" : "")
+        });
+      }
+    } else if (wego) {
+      // Wego cards pair both legs and list the price per person. The card's
+      // trip id lists each flight number with its day of month and times.
+      const [depYear, depMonth, depDay] = departure.split("-").map(Number);
+      const [retYear, retMonth, retDay] = returnDate.split("-").map(Number);
+      if (!heading.includes("(" + origin + ")") || !heading.includes("(" + destination + ")") ||
+          !heading.includes(depYear + "年" + depMonth + "月" + depDay + "日") || !heading.includes(retYear + "年" + retMonth + "月" + retDay + "日") ||
+          !heading.includes(adults + " 位成人") || !heading.includes(cabinName)) return result("empty");
+      if (!doc.querySelector('[data-testid="progressBarInner"][aria-valuenow="100"]')) return result("empty");
+      const within = (node, id) => compact(node.querySelector('[data-testid="' + id + '"]')?.innerText || "");
+      for (const card of visible('[data-testid="trip-card"]')) {
+        const legs = Array.from(card.querySelectorAll('[data-testid="leg-view"]'));
+        const priceNode = card.querySelector('[data-testid="price"]');
+        const each = amount(priceNode?.getAttribute("data-amount") || "");
+        const flights = (card.getAttribute("data-trip-id") || "").split("msr:")[1]?.split("=")
+          .map(part => part.split("-").map(seg => seg.match(/^([A-Z0-9]{2})(\d{1,4})~(\d{1,2})~(\d{4})~(\d{4})$/)));
+        if (legs.length !== 2 || !each || !Number.isSafeInteger(each * adults) || flights?.length !== 2 ||
+            flights.some(list => list.some(seg => !seg)) ||
+            compact(card.querySelector('[data-pw="tripCard_priceType"]')?.innerText || "") !== "每人") continue;
+        const info = legs.map((node, i) => ({
+          from: within(node, "leg-departure-airport-code"), to: within(node, "leg-arrival-airport-code"),
+          leave: within(node, "depart-time"), arrive: within(node, "arrive-time"), span: within(node, "duration"),
+          next: within(node, "leg-overnight"), airline: within(node, "leg-airline-name"),
+          stops: node.querySelectorAll('[data-testid="stopover-airport"]').length, segments: flights[i]
+        }));
+        const [o, r] = info;
+        const hhmm = time => time.replace(":", "");
+        if (o.from !== origin || o.to !== destination || r.from !== destination || r.to !== origin || info.some(l => duration(l.span) === null) ||
+            Number(o.segments[0][3]) !== depDay || Number(r.segments[0][3]) !== retDay ||
+            o.segments[0][4] !== hhmm(o.leave) || r.segments[0][4] !== hhmm(r.leave) ||
+            info.some(l => l.segments.length !== l.stops + 1 || !/^\d\d:\d\d$/.test(l.leave) || !/^\d\d:\d\d$/.test(l.arrive))) continue;
+        if (query.direct && (o.stops || r.stops)) continue;
+        const seller = compact(card.querySelector('[data-pw="tripCard_fareInfo"]')?.innerText || "").slice(0, 60);
+        const say = count => count === 0 ? "直飛" : "轉機 " + count + " 次";
+        const describe = (l, date, from, to) => date + " " + l.segments.map(seg => seg[1] + seg[2]).join("/") + " " + l.leave + " " +
+          from + " → " + l.arrive + l.next + " " + to + " · " + Math.floor(duration(l.span) / 60) + " 小時" +
+          (duration(l.span) % 60 ? " " + duration(l.span) % 60 + " 分" : "") + " · " + say(l.stops);
+        offers.push({
+          ...base, airline: [...new Set([o.airline, r.airline].filter(Boolean))].join("、"), price: each * adults,
+          duration: duration(o.span), stops: Math.max(o.stops, r.stops), outboundStops: o.stops, returnStops: r.stops,
+          departureTime: departure + " " + o.leave, returnTime: returnDate + " " + r.leave,
+          carrierCodes: [...new Set(info.flatMap(l => l.segments.map(seg => seg[1])).filter(c => /[A-Z]/.test(c)))],
+          details: "去程 " + describe(o, departure, origin, destination) + "\n回程 " + describe(r, returnDate, destination, origin) +
+            "\nWego 列出每人 NT$" + each.toLocaleString("en-US") + "，此為 " + adults + " 位成人的總價" +
+            (/^從 \d+ 個網站$/.test(seller) ? "，比較" + seller.slice(1) + "的報價" : seller ? "，售票商為 " + seller : "") +
+            "。票卡未註明是否含稅，Wego 說明價格包含所選付款方式的最低手續費。"
         });
       }
     } else {
