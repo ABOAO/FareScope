@@ -27,7 +27,7 @@
   window.addEventListener("click", authorize, true);
   window.addEventListener("keydown", authorize, true);
   document.addEventListener("farescope:probe", () => emit("ready"));
-  document.addEventListener("farescope:query", async event => {
+  document.addEventListener("farescope:query", event => {
     if (!pending || performance.now() > pending.until || document.visibilityState !== "visible") return;
     const { requestId, query } = event.detail ?? {};
     if (!(typeof requestId === "string" && /^[\w.:-]{1,96}$/.test(requestId)) &&
@@ -35,10 +35,30 @@
     const approved = pending.query;
     if (!Object.keys(approved).every(key => query?.[key] === approved[key])) return;
     pending = null;
-    let result;
+    // Each site's results arrive as soon as it finishes. The final message
+    // repeats all of them. A reload or disabled extension ends the lookup.
+    let finished = false;
+    const finish = (offers = [], sources = []) => {
+      if (finished) return;
+      finished = true;
+      emit("result", { requestId, offers, sources });
+    };
+    let port;
     try {
-      result = await chrome.runtime.sendMessage({ type: "lookup", query: approved });
-    } catch { /* Reloading or disabling the extension cancels the lookup. */ }
-    emit("result", { requestId, offers: result?.offers ?? [], sources: result?.sources ?? [] });
+      port = chrome.runtime.connect({ name: "lookup" });
+    } catch {
+      finish();
+      return;
+    }
+    port.onMessage.addListener(message => {
+      if (finished || !Array.isArray(message?.offers) || !Array.isArray(message?.sources)) return;
+      if (message.type === "partial") emit("partial", { requestId, offers: message.offers, sources: message.sources });
+      if (message.type === "done") {
+        finish(message.offers, message.sources);
+        port.disconnect();
+      }
+    });
+    port.onDisconnect.addListener(() => finish());
+    port.postMessage({ type: "lookup", query: approved });
   });
 })();

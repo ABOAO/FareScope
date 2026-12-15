@@ -6,15 +6,16 @@ const { available } = require("./exact-fares");
 
 // These are observations of public pages, never confirmed itineraries. Do not
 // infer the return flight, number of stops or total duration from an outbound.
-const providers = ["JL", "JX", "CX"].map(code => sites.find(site => site.carrierCode === code));
+const providers = ["JL", "JX", "CX", "KE"].map(code => sites.find(site => site.carrierCode === code));
 const names = providers.map(site => site.name);
 const clean = text => text.replace(/\s+/g, " ").trim();
 const chineseDate = date => date.replace("-", "年").replace("-", "月") + "日";
+const shortDate = date => chineseDate(date).slice(2);
 const amount = text => Number(text.replaceAll(",", ""));
 const blocked = text => /驗證碼|確認要求確實|verify you are human|access denied|unusual traffic|captcha/i.test(text.slice(0, 550));
 
 function correctForm({ origin, destination, departure, returnDate }, code, { text, inputs }) {
-  const format = date => code === "JL" ? chineseDate(date) :
+  const format = date => code === "JL" ? chineseDate(date) : code === "KE" ? shortDate(date) :
     code === "CX" ? date.split("-").reverse().join("/") : date.replaceAll("-", "/");
   const form = text.split("來回 expand_more ")[1]?.slice(0, 320);
   if (!form || !/^1 (乘客|旅客), 經濟艙 /.test(form)) return false;
@@ -33,6 +34,22 @@ function jal(query, { text }) {
     if (from === query.origin && to === query.destination &&
         out === chineseDate(query.departure) && back === chineseDate(query.returnDate)) {
       offers.push({ price: amount(price), details: "日航官網近期查詢的來回經濟艙起價，請重新確認可訂機位及轉機次數。" });
+    }
+  }
+  return offers;
+}
+
+// Korean Air shows the same kind of recent search card. The page states the
+// amount is an estimate for one adult, including fuel surcharge and tax.
+function korean(query, { text }) {
+  if (!text.includes("顯示金額為1位成人包含燃油附加費與稅金的預測金額")) return [];
+  const card = /\(([A-Z]{3})\)\s*至 [^()]{1,60}\(([A-Z]{3})\) (\d\d年\d\d月\d\d日) - (\d\d年\d\d月\d\d日) 最低價格 TWD\s*(\d{1,3}(?:,\d{3})*)\s*\* 有人看過 [^/]{1,35} 來回 \/ 經濟艙 立即訂票/g;
+  const offers = [];
+  for (const [, from, to, out, back, price] of text.matchAll(card)) {
+    if (from === query.origin && to === query.destination &&
+        out === shortDate(query.departure) && back === shortDate(query.returnDate)) {
+      offers.push({ price: amount(price), taxes: "含稅",
+        details: "大韓航空官網近期查詢的 1 位成人來回經濟艙預估價，含燃油附加費與稅金。請重新確認可訂機位及轉機次數。" });
     }
   }
   return offers;
@@ -102,6 +119,15 @@ async function readPortal(page, site, query, url) {
   if (new URL(page.url()).origin !== new URL(site.url).origin || blocked(info.text)) return { status: "blocked" };
   if (!correctForm(query, code, info)) return { status: "unsupported" };
   if (code === "JL") return info;
+  if (code === "KE") {
+    // Unrelated cards show first. Wait for this date pair or the no-fare note.
+    const dates = shortDate(query.departure) + " - " + shortDate(query.returnDate) + " 最低價格";
+    await page.waitForFunction(dates => {
+      const text = (document.body?.innerText || "").replace(/\s+/g, " ");
+      return text.includes(dates) || text.includes("未找到符合您設定條件的價格");
+    }, dates, { timeout: 10000 }).catch(() => {});
+    return { ...info, text: clean(await page.locator("body").innerText()) };
+  }
   // Only submit the prefilled public search. No flights are selected and no
   // traveller or order details are entered. Never persist the redirected URL.
   const button = code === "JX" ? "搜尋" : "搜索航班";
@@ -145,7 +171,7 @@ async function search(query, { signal = AbortSignal.timeout(45000), fetchImpl = 
       if (info.status) return output(name, info.status);
       if (blocked(info.text) || blocked(info.booking || "")) return output(name, "blocked");
       if (!correctForm(query, code, info)) return output(name, "unsupported");
-      const parse = { JL: jal, JX: starlux, CX: cathay }[code];
+      const parse = { JL: jal, JX: starlux, CX: cathay, KE: korean }[code];
       const best = parse(query, info).filter(x => Number.isSafeInteger(x.price) && x.price > 0)
         .sort((a, b) => a.price - b.price)[0];
       if (!best) return output(name, "empty");

@@ -8,7 +8,7 @@ const { execFileSync } = require("node:child_process");
 const root = path.join(__dirname, "..");
 const files = [
   "manifest.json", "bridge.js", "worker.js",
-  "assets/fares.js", "assets/airports.js", "assets/sites.js", "assets/visible-fares.js"
+  "assets/fares.js", "assets/airports.js", "assets/sites.js", "assets/visible-fares.js", "assets/agency-fares.js"
 ];
 
 // Only these local files go into the unpacked extension. Fixed timestamps

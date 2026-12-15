@@ -76,3 +76,54 @@ test("an outbound-only refresh keeps the earlier Seattle return pair and preserv
   assert.deepEqual(prices(q), [23000, 25100]);
   assert.deepEqual(prices({ ...q, destination: "LAX" }), [23000]);
 });
+
+test("agency reads use the date pair with the most airlines, never past or too-near dates", () => {
+  const { topDates } = require("../server/snapshot");
+  const row = (departure, returnDate, airline) => ({ departure, returnDate, airline });
+  const offers = [
+    row("2095-03-01", "2095-03-05", "A"), row("2095-03-01", "2095-03-05", "B"),
+    row("2095-04-01", "2095-04-05", "A"), row("2095-04-01", "2095-04-05", "B"), row("2095-04-01", "2095-04-05", "C"),
+    row("2095-02-01", "2095-02-05", "A"), row("2095-02-01", "2095-02-05", "B"), row("2095-02-01", "2095-02-05", "C"),
+    row("2095-02-01", "2095-02-05", "D"), { departure: "2095-05-01", airline: "E" }
+  ];
+  assert.deepEqual(topDates(offers, "2095-01-01"), ["2095-02-01", "2095-02-05"]);
+  assert.deepEqual(topDates(offers, "2095-02-02"), ["2095-04-01", "2095-04-05"]);
+  assert.equal(topDates(offers, "2096-01-01"), null);
+});
+
+test("the daily snapshot asks only agencies that allow automated reads and keeps each one's cheapest five fares", async () => {
+  const { readAgencies } = require("../server/snapshot");
+  const offers = [{ departure: "2095-02-01", returnDate: "2095-02-05", airline: "A" }];
+  const seg = (from, to) => ({ departAirport: from, arriveAirport: to, marketingAirline: "TR", marketingAirlineName: "酷航", flightNumber: "874", clsType: 1 });
+  const line = { success: true, data: { status: "UpdatesComplete", query: ["TPE", "NRT", "NRT", "TPE"].map(airportCode => ({ airportCode })),
+    items: [7000, 3000, 6000, 1000, 5000, 2000, 4000].map(totalFare => ({ totalFare, sellCurrCode: "TWD", agentName: "Trip.com",
+      departTime: "2095-02-01T14:25:00", returnDepartTime: "2095-02-05T19:45:00", segmentDuration: [185, 245],
+      itineraryInfo: [[seg("TPE", "NRT")], [seg("NRT", "TPE")]] })) } };
+  const cola = { Request_Details: { Service_Class: "Y", Pax_Nos: { Adt_Count: 1, Chd_Count: 0, Inf_Count: 0 },
+    Segment_List: [{ Departure_LocCode: "TPE", Arrival_LocCode: "NRT", Departure_Date: "2095/02/01" },
+      { Departure_LocCode: "NRT", Arrival_LocCode: "TPE", Departure_Date: "2095/02/05" }] },
+    Item_Details: [{ Total_Price: 8800, Breakdown_Price: 8800, Segment_Content: { Departure_LocCode: "TPE", Arrival_LocCode: "NRT",
+      Departure_DateTime: "2095-02-01T14:25:00", Transit_Count: 0, Segment_Time: 185,
+      Flight_List: [{ Ticketing_Carrier: "TR", Ticketing_CarrierName: "酷航", Carrier_Desc: "TR874" }] } }] };
+  const asked = [];
+  const fetchImpl = async url => {
+    const host = new URL(url).host;
+    asked.push(host);
+    if (host === "travel.line.me") return new Response(JSON.stringify(line));
+    if (host === "webapicmp.colatour.com.tw") return new Response(JSON.stringify(cola));
+    return new Response("", { status: 500 });
+  };
+  const now = new Date("2095-01-01T00:00:00Z");
+  const found = await readAgencies("TPE-NRT", offers, { fetchImpl, now });
+  // FunTime's robots.txt disallows its search URLs for crawlers.
+  assert.deepEqual(asked.sort(), ["ed.ezfly.com", "travel.line.me", "webapicmp.colatour.com.tw"]);
+  assert.deepEqual(found.sources, [{ name: "易飛旅遊 ezfly", status: "error", count: 0 }, { name: "LINE 旅遊", status: "ok", count: 5 },
+    { name: "可樂旅遊", status: "ok", count: 1 }]);
+  assert.deepEqual(found.offers.map(o => [o.seller, o.price, o.outboundOnly, o.kind, o.adults, o.cabin]), [
+    ...[1000, 2000, 3000, 4000, 5000].map(price => ["LINE 旅遊", price, undefined, "reference", 1, "經濟艙"]),
+    ["可樂旅遊", 8800, true, "reference", 1, "經濟艙"]
+  ]);
+  assert.ok(found.offers.every(o => o.origin === "TPE" && o.destination === "NRT" && o.departure === "2095-02-01" &&
+    o.returnDate === "2095-02-05" && /^https:\/\//.test(o.url) && o.readAt));
+  assert.deepEqual(await readAgencies("TPE-BNE", offers, { fetchImpl: () => assert.fail("not popular"), now }), { offers: [], sources: [] });
+});

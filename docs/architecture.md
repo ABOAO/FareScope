@@ -19,8 +19,8 @@
 | 端點 | 取得方式 | 資料範圍 |
 |---|---|---|
 | `/api/public` | 免金鑰 HTTPS 查詢，最多同時讀取十站 | 回傳各來源狀態、讀取時間及同航線已刊登的來回價格，可能含其他日期 |
-| `/api/exact` | [Chrome 指定日期查詢](exact-fares.md) | 山富與 Google 航班。未選回程的來回價另標示 |
-| `/api/portal` | [航空官網指定日期](sites.md) | 日航、星宇、國泰單人經濟艙的來回起價 |
+| `/api/exact` | [Chrome 指定日期查詢與旅行社查價介面](exact-fares.md) | 山富、Google 航班、FunTime、易飛、LINE 旅遊與可樂旅遊。未選回程的來回價另標示 |
+| `/api/portal` | [航空官網指定日期](sites.md) | 日航、星宇、國泰、大韓單人經濟艙的來回起價 |
 | `/api/flightlist` | [FlightList MCP](https://www.flightlist.io/documentation/mcp-server/) | 僅供本機個人勾選後主動查價，不開放 Pages 跨站呼叫，不存檔或匯出 |
 | `/api/skyscanner` | [Flights Live Prices](skyscanner.md) 建立查詢並輪詢 | 逐筆列出單一訂票連結涵蓋去回程的售票商方案 |
 | `/api/serpapi` | [Google 航班第三方服務](serpapi.md) | 最多三次請求取得一組來回航班的各售票商價格，不保證全面覆蓋 |
@@ -51,4 +51,4 @@ node -e 'console.log(new Set(["public-fares","soar","gocarry","airline-fares"].f
 
 官方網站入口與能傳入的條件見[查票網站](sites.md)。開啟官網不會自行產生報價。合作 API 資料僅在頁面中顯示，未納入節錄或試算表。Excel 使用數字型價格與純文字欄位，亦可在無網路狀態下下載。
 
-同一分頁最多保留 6 組、10 分鐘內的指定日期公開結果。只寫入山富、Google 航班、日航、星宇與國泰的公開顯示欄位。網址由查詢條件重新產生。回程待選和已配對的來回行程分開更新，僅取得去程清單時仍保留先前的雙程資料。
+同一分頁最多保留 6 組、10 分鐘內的指定日期公開結果。只寫入山富、Google 航班、Trip.com、易遊網、FunTime、易飛、LINE 旅遊、可樂、雄獅、日航、星宇、國泰與大韓的公開顯示欄位。網址由查詢條件重新產生。回程待選和已配對的來回行程分開更新，僅取得去程清單時仍保留先前的雙程資料。

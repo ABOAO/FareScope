@@ -5,8 +5,10 @@ const { join } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createReader } = require("./references");
 const { pack, read } = require("../assets/archive");
-const { today, cabins } = require("../assets/fares");
+const { today, cabins, sameTrip } = require("../assets/fares");
 const { catalog } = require("../assets/places");
+const { sites, linkFor } = require("../assets/sites");
+const agency = require("../assets/agency-fares");
 const supported = [...new Set(["public-fares", "soar", "gocarry", "airline-fares"]
   .flatMap(name => require("./" + name).routes))];
 const destinations = new Set(catalog.map(x => x.code));
@@ -43,6 +45,47 @@ async function collect(pair, fetchImpl = globalThis.fetch) {
   return { offers, sources };
 }
 
+// Agencies only answer searches for chosen dates. On the popular routes, ask
+// for the date pair that already has the most airlines, which is the pair
+// the homepage compares first. Keep each agency's cheapest few fares.
+function topDates(offers, earliest) {
+  const airlines = new Map();
+  for (const offer of offers) {
+    if (!offer.departure || !offer.returnDate || offer.departure < earliest) continue;
+    const key = offer.departure + "/" + offer.returnDate;
+    if (!airlines.has(key)) airlines.set(key, new Set());
+    airlines.get(key).add(offer.airline || offer.seller);
+  }
+  return [...airlines].sort((a, b) => b[1].size - a[1].size || (a[0] < b[0] ? -1 : 1))[0]?.[0].split("/") ?? null;
+}
+
+const kept = ["seller", "airline", "price", "carrierCodes", "details", "stops", "outboundStops", "returnStops",
+  "duration", "departureTime", "returnTime", "taxes", "departure", "returnDate", "cabin", "outboundOnly"];
+async function readAgencies(pair, offers, { fetchImpl = globalThis.fetch, now = new Date(), each = 5 } = {}) {
+  const [origin, destination] = pair.split("-");
+  const dates = topDates(offers, today(new Date(now.getTime() + 3 * 86400000)));
+  if (!dates || !popular.includes(pair)) return { offers: [], sources: [] };
+  const query = { origin, destination, departure: dates[0], returnDate: dates[1], adults: 1, cabin: "economy", direct: false };
+  // An automated daily read honours robots.txt. Agencies that disallow
+  // search URLs for crawlers are only asked when a visitor searches.
+  const only = agency.agencies.filter(item => item.snapshot !== false).map(item => item.id);
+  if (!only.length) return { offers: [], sources: [] };
+  const page = await agency.search(query, { fetchImpl, signal: AbortSignal.timeout(45000), only });
+  const readAt = new Date().toISOString();
+  const found = [];
+  const sources = page.sources.map(source => {
+    const site = sites.find(s => s.name === source.name);
+    const rows = site ? page.offers.filter(row => row.seller === source.name && sameTrip(row, query) && row.adults === 1)
+      .sort((a, b) => a.price - b.price).slice(0, each) : [];
+    for (const row of rows) {
+      found.push({ ...Object.fromEntries(kept.filter(key => row[key] !== undefined).map(key => [key, row[key]])),
+        origin, destination, adults: 1, readAt, kind: "reference", url: linkFor(site, query).url });
+    }
+    return { ...source, count: rows.length };
+  });
+  return { offers: found, sources };
+}
+
 const target = join(__dirname, "../assets/reference.js");
 async function save(archive) {
   const rows = Object.entries(archive.routes).map(([key, page]) =>
@@ -67,6 +110,9 @@ async function main(requested) {
   for (const pair of requested.length ? requested : pairs) {
     const [origin, destination] = pair.split("-");
     const page = await collect(pair);
+    const agencies = await readAgencies(pair, page.offers).catch(() => ({ offers: [], sources: [] }));
+    page.offers.push(...agencies.offers);
+    page.sources.push(...agencies.sources);
     const old = read(previous, { origin, destination }, today());
     archive.routes[pair] = merge(page, old);
     count += page.offers.length;
@@ -78,4 +124,4 @@ async function main(requested) {
   console.log("已讀取", count, "筆公開票價。");
 }
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error); process.exitCode = 1; });
-module.exports = { pairs, collect, merge, save };
+module.exports = { pairs, collect, merge, save, readAgencies, topDates };

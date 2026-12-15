@@ -88,7 +88,8 @@ test("city forms and unsupported routes never promise airport-level precision", 
   assert.equal(params("funtime", { origin: "KHH" }).get("bfrom_city"), "HS");
   assert.equal(params("funtime").get("city"), "TYO_NRT");
   assert.equal(params("funtime").get("forward[]"), "NSTOP");
-  assert.equal(params("funtime", { direct: false }).has("forward[]"), false);
+  // Without forward[] the result page filters some cities to direct flights.
+  assert.equal(params("funtime", { direct: false }).get("forward[]"), "none");
   assert.equal(params("funtime", { destination: "ICN" }).get("city"), "SEL");
 });
 

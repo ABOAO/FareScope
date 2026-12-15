@@ -2,7 +2,22 @@
   "permissions": {
     "allow": [
       "mcp__claude-in-chrome__tabs_context_mcp",
-      "ClaudeInChromeDomain(127.0.0.1:4173)"
+      "ClaudeInChromeDomain(127.0.0.1:4173)",
+      "ClaudeInChromeDomain(tw.trip.com)",
+      "ClaudeInChromeDomain(flight.eztravel.com.tw)",
+      "mcp__claude-in-chrome__tabs_create_mcp",
+      "ClaudeInChromeDomain(flights.evaair.com)",
+      "ClaudeInChromeDomain(flight.liontravel.com)",
+      "ClaudeInChromeDomain(booking.evaair.com)",
+      "ClaudeInChromeDomain(www.thaiairways.com)",
+      "ClaudeInChromeDomain(www.expedia.com.tw)",
+      "ClaudeInChromeDomain(www.klook.com)",
+      "ClaudeInChromeDomain(booking.tigerairtw.com)",
+      "ClaudeInChromeDomain(www.koreanair.com)",
+      "ClaudeInChromeDomain(flight.settour.com.tw)",
+      "ClaudeInChromeDomain(www.wego.tw)",
+      "ClaudeInChromeDomain(www.jal.co.jp)",
+      "ClaudeInChromeDomain(www.tw.kayak.com)"
     ]
   }
 }

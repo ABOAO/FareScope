@@ -13,7 +13,7 @@
 - 要查其他日期，可以在電腦安裝 [Chrome 擴充功能](docs/extension.md)，或使用下方的本機查價服務。在 GitHub Pages 按「用本機查價」，瀏覽器可能會要求本機網路權限。連線成功後此分頁會沿用本機設定，可在「查價設定」中取消。指定日期的公開查詢結果最多保留 6 組，在此分頁 10 分鐘內可復原。
 - 也可在「記錄票價」選「貼上山富搜尋結果」。請複製相同條件的整段搜尋摘要與去程票卡，確認預覽後加入。回程待選的價格不列入雙程直飛。
 - [Google Apps Script](docs/apps-script.md) 可選擇性更新公開航線頁，沒有 Chrome，也不能保證涵蓋任選日期。預設關閉。
-- [山富旅遊及 Google 航班](docs/exact-fares.md)的部分結果是選定日期的來回參考總價，僅確定去程航空。圖表用「去程 · 回程待選」分列，實際搭配可能改變價格。雙程直飛只保留兩程皆可確認的報價。
+- [山富旅遊及 Google 航班](docs/exact-fares.md)的部分結果是選定日期的來回參考總價，僅確定去程航空。Chrome 擴充功能也會讀取 Trip.com 和易遊網 ezTravel 的去程列表，同樣標示回程待選；雄獅旅遊的票卡已配對去回程，並向 FunTime、易飛和 LINE 旅遊查詢已配對的來回價。圖表用「去程 · 回程待選」分列，實際搭配可能改變價格。雙程直飛只保留兩程皆可確認的報價。
 
 ## 比較航空公司
 
@@ -55,7 +55,7 @@ npm start
 
 將 `.env.example` 複製為未納入版控的 `.env`，在伺服器上填入已取得的 `SKYSCANNER_API_KEY` 或 `SERPAPI_KEY` 後重啟。兩者獨立，未填的服務不會呼叫。SerpApi 每次查詢最多使用三次請求。請確認合作用途與用量，勿把密鑰放入 HTML、前端 JS 或公開儲存庫。
 
-[Trip.com 開發者平台](https://developers.trip.com/)要求指派帳號，[東南旅遊開放平台](https://open.settour.com.tw/)有合作申請及審核流程。目前這兩站和其他未提供直接查價介面的站點可由官網入口查詢，沒有宣稱取得它們全部的即時價格。
+[Trip.com 開發者平台](https://developers.trip.com/)要求指派帳號，[東南旅遊開放平台](https://open.settour.com.tw/)有合作申請及審核流程。Trip.com 只在安裝 Chrome 擴充功能後讀取畫面上已顯示的票卡。東南旅遊和其他未提供直接查價介面的站點可由官網入口查詢。這些都沒有宣稱取得全部的即時價格。
 
 ## 靜態網站與原型
 
@@ -69,7 +69,9 @@ npm run snapshot -- TPE-LAX TPE-NRT
 npm run observe -- TPE LAX 2026-12-28 2027-01-01
 ```
 
-更新保留各日期和原始價格，讀取失敗時保留仍在期限內的舊價。請依序執行，完成後才發布生成檔。指令不使用付費 API，也不會自動發布。
+更新保留各日期和原始價格，讀取失敗時保留仍在期限內的舊價。請依序執行，完成後才發布生成檔。指令不使用付費 API。在本機執行時不會自動發布。
+
+[每日更新快照](.github/workflows/snapshot.yml)會在台灣時間每天 03:23 於 GitHub Actions 執行 `npm run snapshot`。通過 `npm run check` 後才提交新的 `assets/reference.js`，並要求 GitHub Pages 重新發布。也可以在 GitHub 的 Actions 頁手動執行。完全沒有讀到票價時不提交，網頁版繼續顯示 7 天內的舊資料。部分網站可能拒絕 GitHub 機房的連線，這些來源會標示讀取失敗並保留舊價。熱門航線另向[易飛、LINE 旅遊和可樂旅遊](docs/exact-fares.md#旅行社查價介面)查詢已收錄最多航空公司的那組日期，每站保留最便宜的 5 筆。FunTime 的 robots.txt 不允許爬蟲讀取搜尋網址，只在使用者按下查詢時詢問。
 
 原來 6 筆固定虛構行程、示範圖表、DEMO Excel 及手動 API 連線診斷移至 [demo.html](demo.html)，不會混入首頁。
 

@@ -348,7 +348,7 @@
         const airport = ["NRT", "HND"].includes(destination);
         return build("/oveticket/result.php", {
           bfrom_city: bfrom, departure, backdate: returnDate, city: airport ? `${to}_${destination}` : to,
-          type: "ROU", adt: adults, chd: 0, bclass: cabinCode, ...(direct ? { "forward[]": "NSTOP" } : {})
+          type: "ROU", adt: adults, chd: 0, bclass: cabinCode, "forward[]": direct ? "NSTOP" : "none"
         }, filtered(airport ? route : byCity));
       }
       default:

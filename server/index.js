@@ -122,6 +122,17 @@ function createServer({ env = process.env, fetchImpl = globalThis.fetch, exact, 
   });
 }
 
+// Run the local Chrome readers and the agencies' own search requests
+// together as one date-specific source. Either may be unavailable.
+function combine(...searches) {
+  const active = searches.filter(Boolean);
+  if (!active.length) return null;
+  return async (query, options) => {
+    const results = await Promise.all(active.map(search => search(query, options).catch(() => null)));
+    return { offers: results.flatMap(r => r?.offers || []), sources: results.flatMap(r => r?.sources || []) };
+  };
+}
+
 if (require.main === module) {
   const file = path.join(root, ".env");
   if (existsSync(file)) process.loadEnvFile(file);
@@ -130,8 +141,8 @@ if (require.main === module) {
   const browser = process.env.FARESCOPE_BROWSER !== "0" && live.available();
   createServer({
     flightlist: require("./flightlist").search,
-    exact: browser && live.search,
+    exact: combine(browser && live.search, require("../assets/agency-fares").search),
     portal: browser && require("./portal-fares").search
   }).listen(port, "127.0.0.1", () => console.log(`FareScope  http://127.0.0.1:${port}/`));
 }
-module.exports = { createServer };
+module.exports = { createServer, combine };

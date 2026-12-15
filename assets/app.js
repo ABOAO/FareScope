@@ -22,7 +22,7 @@
     if (connected()) return ["public", "exact", "portal"];
     return [...(gas ? ["gas"] : []), ...(FareBridge.active ? ["exact"] : [])];
   };
-  const sourceNames = { public: "公開航線頁", gas: "Apps Script 航線頁", exact: "山富旅遊與 Google 航班", portal: "航空官網", flightlist: "FlightList", skyscanner: "Skyscanner", serpapi: "Google 航班（SerpApi）" };
+  const sourceNames = { public: "公開航線頁", gas: "Apps Script 航線頁", exact: "指定日期網站", portal: "航空官網", flightlist: "FlightList", skyscanner: "Skyscanner", serpapi: "Google 航班（SerpApi）" };
   const labels = { exact: "指定日期查價", portal: "航空官網查價", flightlist: "個人查詢 · 稅費待確認", skyscanner: "Skyscanner 報價", serpapi: "Google 航班 · 單組參考", reference: "公開參考價", manual: "自行記錄" };
   const node = (tag, className, content) => {
     const el = document.createElement(tag);
@@ -114,18 +114,25 @@
   let editing = null;
   const renderChart = setupComparison({ $, node, button, link, icon, price, stopText, timeText, observed, openQuote, initialView: shared?.view });
   const routeKey = q => [q.origin, q.destination, q.adults, q.cabin, q.departure, q.returnDate, q.direct].join("-");
+  // Agencies answer their own search request, from the local server or the
+  // extension. Only the extension also reads the other sites' result pages.
+  // 可樂 refuses requests from the extension, so only the local server asks it.
+  const nameOf = id => sites.find(s => s.id === id)?.name;
+  const agencyNames = FareBridge.agencies.map(nameOf);
   const sourceSites = {
-    exact: ["山富旅遊", "Google 航班"], portal: ["日本航空 JAL", "星宇航空", "國泰航空"],
+    exact: ["山富旅遊", "Google 航班", ...agencyNames, nameOf("colatour")], portal: ["日本航空 JAL", "星宇航空", "國泰航空", "大韓航空"],
     serpapi: ["Google 航班"], skyscanner: ["Skyscanner"], flightlist: ["FlightList"]
   };
-  const detailsFor = id => id === "gas" ? FareGas.reports() : (sourceSites[id] || []).map(name => ({ name, status: "idle" }));
+  const extensionSites = [...FareBridge.tabs.map(nameOf), ...agencyNames];
+  const detailsFor = id => id === "gas" ? FareGas.reports()
+    : (id === "exact" && !connected() ? extensionSites : sourceSites[id] || []).map(name => ({ name, status: "idle" }));
   const statusText = s => FareCoverage.labels[s.status] || "待確認";
   function mode() {
     $("connection").hidden = online;
     $("lookup-local").hidden = !pages || connected() || FareBridge.active;
     $("lookup-local").disabled = !!request || !!validate(readQuery());
     $("connection-state").textContent = connected() ? "本機查價 · 此分頁已啟用" : FareBridge.active
-      ? "擴充已連接 · 查詢會開啟山富與 Google 航班" : gas ? "Apps Script · 更新公開航線頁" : "公開版 · 已存票價與各站查詢連結";
+      ? "擴充已連接 · 查詢會讀取 " + extensionSites.length + " 個網站" : gas ? "Apps Script · 更新公開航線頁" : "公開版 · 已存票價與各站查詢連結";
     $("connect-help").textContent = connected() || FareBridge.active ? "查價設定" : "查價設定與擴充功能";
     $("mode").textContent = providers().length ? "按下查詢才連線。公開航線頁暫存最多 10 分鐘。" : "公開版 · 僅比對 7 天內讀取的公開參考價。";
     if (!request) $("search-label").textContent = providers().length ? (publishedRoute ? "重新查詢" : "查詢票價") : matchedCount || supplementaryCount ? "查看比價" : "選擇查價方式";
@@ -312,7 +319,7 @@
         }, "button"));
         const primary = node("div", "search-actions");
         const links = node("div", "quick-links");
-        for (const id of ["travel4u", "google", "china-airlines", "evaair", "starlux", "jal", "cathay"]) {
+        for (const id of ["travel4u", "google", "trip", "eztravel", "lion", "funtime", "china-airlines", "evaair", "starlux", "jal", "cathay"]) {
           const site = sites.find(s => s.id === id);
           const target = linkFor(site, q);
           if (!target.fields.includes("日期")) continue;
@@ -475,13 +482,29 @@
     const child = new AbortController();
     const stop = () => child.abort();
     controller.signal.addEventListener("abort", stop, { once: true });
-    const timer = setTimeout(stop, id === "public" ? 18000 : 53000);
+    const bridged = !online && !connected() && id === "exact";
+    const timer = setTimeout(stop, id === "public" ? 18000 : bridged ? 122000 : 53000);
     try {
       let data;
       if (id === "gas") {
         data = await FareGas.search(gas, q, child.signal);
-      } else if (!online && !connected() && id === "exact") {
-        data = await FareBridge.search(q, child.signal);
+      } else if (bridged) {
+        // Show each site as soon as the extension finishes reading it.
+        const streamed = [];
+        data = await FareBridge.search(q, child.signal, found => {
+          if (request !== controller) return;
+          results.push(...found.offers);
+          streamed.push(...found.offers);
+          const names = new Set(found.sources.map(s => s.name));
+          sourceReports[id] = [...sourceReports[id].filter(s => !names.has(s.name)), ...found.sources];
+          const finished = sourceReports[id].filter(s => !["idle", "pending"].includes(s.status)).length;
+          statuses[id] = "已完成 " + finished + " / " + detailsFor(id).length + " 站 · 其餘查詢中";
+          FareSession.remember(tab, q, FareSession.combine(lastLive, results));
+          refresh();
+          showSources();
+        });
+        if (request !== controller) return;
+        results = results.filter(x => !streamed.includes(x));
       } else {
         const response = await fetch((connected() ? local : "./") + "api/" + id, {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -550,7 +573,8 @@
     $("search").disabled = true;
     $("search-label").textContent = "查詢中…";
     sourceSummary("查詢中…");
-    $("progress").textContent = "正在查詢 " + active.map(id => sourceNames[id]).join("、") + "…";
+    $("progress").textContent = "正在查詢 " + active.map(id => id === "exact"
+      ? detailsFor(id).map(s => s.name).join("、") : sourceNames[id]).join("、") + "…";
     statuses = Object.fromEntries(active.map(id => [id, "查詢中"]));
     for (const id of active) {
       const before = id === "public" ? sourceReports.public : detailsFor(id);
