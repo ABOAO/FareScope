@@ -56,9 +56,14 @@
       const text = value => typeof value === "string" ? value.slice(0, 500) : "";
       const carrierCodes = Array.isArray(row.carrierCodes)
         ? row.carrierCodes.filter(code => typeof code === "string" && /^[A-Z0-9]{2}$/.test(code)) : [];
+      // A leg time must begin with that leg's own travel date, as in "2027-02-20 14:25".
+      const onDate = (value, date) => typeof value === "string" && value.startsWith(date + " ") &&
+        /^\d{4}-\d\d-\d\d (?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
       offers.push({ origin: q.origin, destination: q.destination, departure: q.departure, returnDate: q.returnDate,
         seller, url, cabin, airline, carrierCodes, stops, price, readAt, kind: "reference", adults: 1,
-        details: text(row.details), observedAt: text(row.observedAt), taxes: text(row.taxes) });
+        details: text(row.details), observedAt: text(row.observedAt), taxes: text(row.taxes),
+        ...(onDate(row.departureTime, q.departure) ? { departureTime: row.departureTime } : {}),
+        ...(onDate(row.returnTime, q.returnDate) ? { returnTime: row.returnTime } : {}) });
     }
     return { offers, sources };
   }

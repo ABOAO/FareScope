@@ -60,6 +60,14 @@
   const duration = minutes => minutes ? Math.floor(minutes / 60) + " 小時 " + minutes % 60 + " 分" : "時長未提供";
   const stopText = item => item.outboundOnly ? "去程航空，回程待選" : item.stops == null ? "中停未確認" : item.stops === 0 ? "直飛" :
     item.kind === "manual" ? "有中停" : item.outboundStops != null ? `去程 ${item.outboundStops} 次／回程 ${item.returnStops} 次` : `中停 ${item.stops} 次`;
+  // Sources give "YYYY-MM-DD" followed by the local departure time of a leg.
+  const clock = value => typeof value === "string" && /^\d{4}-\d\d-\d\d ./.test(value)
+    ? value.slice(11).replace(/^(\d\d:\d\d):\d\d$/, "$1") : "";
+  const timeText = item => {
+    const legs = [clock(item.departureTime) && "去程 " + clock(item.departureTime),
+      clock(item.returnTime) && "回程 " + clock(item.returnTime)].filter(Boolean);
+    return legs.length ? "當地起飛 " + legs.join("／") : "";
+  };
   const party = q => `成人 ${q.adults} 位 · ${cabins[q.cabin]}`;
   const itinerary = q => `${q.origin} ⇄ ${q.destination}　${q.departure} 至 ${q.returnDate} · ${party(q)}`;
   const referencePrice = (item, q) => q.adults === 1 ? price(item.price) : "估計 " + price(item.price * q.adults);
@@ -104,7 +112,7 @@
   let statuses = {};
   let scope = "auto";
   let editing = null;
-  const renderChart = setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote, initialView: shared?.view });
+  const renderChart = setupComparison({ $, node, button, link, icon, price, stopText, timeText, observed, openQuote, initialView: shared?.view });
   const routeKey = q => [q.origin, q.destination, q.adults, q.cabin, q.departure, q.returnDate, q.direct].join("-");
   const sourceSites = {
     exact: ["山富旅遊", "Google 航班"], portal: ["日本航空 JAL", "星宇航空", "國泰航空"],
@@ -202,6 +210,7 @@
     trip.append(node("strong", "", FareCompare.carrierFor(item)?.name || "航空公司未註明"),
       node("small", "", item.cabin || "艙等未註明"),
       node("small", "", stopText(item) + (item.duration ? " · " + duration(item.duration) : "")));
+    if (timeText(item)) trip.append(node("small", "", timeText(item)));
     if (item.details && (item.kind !== "reference" || item.searched)) {
       const details = node("details");
       details.append(node("summary", "", "航班明細"), node("div", "flight-info", item.details));
@@ -325,7 +334,7 @@
         $("empty").append(links);
       }
     }
-    $("result-note").textContent = "票價和讀取時間以台灣時間顯示。Excel 僅含公開參考價及自行記錄。";
+    $("result-note").textContent = "查價和讀取時間以台灣時間顯示，起飛時間為出發機場當地時間。Excel 僅含公開參考價及自行記錄。";
     pageSize = 15;
     drawRows();
     $("supplement").hidden = !isReference;
@@ -340,7 +349,7 @@
         const row = node("div", "estimate");
         const info = node("div");
         info.append(node("strong", "", FareCompare.carrierFor(item)?.name || "未標明航空公司"), link(item.url, item.seller),
-          node("small", "", [item.cabin || "艙等未註明", stopText(item), item.taxes || "稅費待確認",
+          node("small", "", [item.cabin || "艙等未註明", stopText(item), timeText(item), item.taxes || "稅費待確認",
             observed(item), item.details].filter(Boolean).join(" · ")));
         const cost = node("div");
         cost.append(node("strong", "price", referencePrice(item, q)));
@@ -682,17 +691,19 @@
     if ($("export-xlsx").disabled) return;
     const items = current.filter(x => (x.kind === "manual" || x.kind === "reference") && sameTrip(x, q) && matches(x, q));
     if (!items.length || validate(q)) return;
-    const warning = "公開參考價及自行記錄，未確認庫存與最終費用。未包含合作 API 票價。時間均為台灣時間。";
+    const warning = "公開參考價及自行記錄，未確認庫存與最終費用。未包含合作 API 票價。查價及讀取時間為台灣時間，起飛時間為各出發機場當地時間。";
     const rows = [
       [warning], ["匯出時間", localTime(new Date())],
-      ["類別", "來源", "出發", "抵達", "去程", "回程", "全體來回總價 TWD", "航空公司", "艙等", "中停", "查價或讀取時間", "來源網址", "備註", "成人人數", "平均每人 TWD"],
+      ["類別", "來源", "出發", "抵達", "去程", "回程", "全體來回總價 TWD", "航空公司", "艙等", "中停", "去程起飛（當地）", "回程起飛（當地）", "去程飛行時間", "查價或讀取時間", "來源網址", "備註", "成人人數", "平均每人 TWD"],
       ...items.map(x => [labels[x.kind], x.seller, x.origin, x.destination, x.departure, x.returnDate, x.price,
-        FareCompare.carrierFor(x)?.name || "未註明", x.cabin || "未註明", stopText(x), observed(x), x.url, x.details || x.taxes, q.adults, Math.round(x.price / q.adults * 100) / 100])
+        FareCompare.carrierFor(x)?.name || "未註明", x.cabin || "未註明", stopText(x),
+        clock(x.departureTime) || "未提供", clock(x.returnTime) || "未提供", duration(x.duration),
+        observed(x), x.url, [x.taxes, x.details].filter(Boolean).join(" · "), q.adults, Math.round(x.price / q.adults * 100) / 100])
     ];
     const conditions = [[warning], ["查詢條件", "值"], ["行程", itinerary(q)], ["去回程都直飛", q.direct ? "是" : "不限"],
       ["票價來源", $("kind").selectedOptions[0].textContent], ["排序", $("sort-order").selectedOptions[0].textContent],
       ["幣別", "TWD"], ["成人", q.adults], ["艙等", cabins[q.cabin]], ["匯出筆數", items.length]];
-    const file = FareWorkbook.createWorkbook("來回票價", rows, conditions, [18,25,10,10,15,15,21,26,16,16,28,65,40,12,20]);
+    const file = FareWorkbook.createWorkbook("來回票價", rows, conditions, [18,25,10,10,15,15,21,26,16,16,14,14,16,28,65,48,12,20]);
     FareWorkbook.downloadBlob(file, `FareScope-${q.origin}-${q.destination}-${q.departure}-${q.returnDate}-${q.adults}p-${q.cabin}.xlsx`);
     $("export-message").textContent = `已匯出 ${items.length} 筆公開參考價與自行記錄。`;
   };

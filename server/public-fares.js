@@ -74,7 +74,12 @@ function createSource({ validDate, cabins }) {
         }
       }
     }
-    return offers.map(offer => ({...offer, airline: '中華航空', carrierCodes: ['CI'], cabin: cabins[cabin], stops: null}));
+    // The page's own disclaimer gives the age of the displayed fares.
+    const recent = /data-(?:att|test)="(?:fare-)?disclaimer"[^>]*>[^<]*(?:過去\s*48\s*小時內|within the last 48\s*hrs?\b)/i.test(html);
+    return offers.map(offer => ({
+      ...offer, airline: '中華航空', carrierCodes: ['CI'], cabin: cabins[cabin], stops: null,
+      ...(recent ? {details: '官網標示為過去 48 小時內查得的票價，訂位時可能已變動。'} : {})
+    }));
   }
 
   // FareThai embeds the dates and repeated airline codes in a Trip.com link.
@@ -107,6 +112,13 @@ function createSource({ validDate, cabins }) {
       throw new Error('Unexpected FareThai page');
     }
     const observedAt = `${date} ${header[2]}:${header[3]}`;
+    // The row tag says whether the airline is a low-cost carrier. The page
+    // states once that low-cost fares are compared without checked baggage.
+    const noBags = html.includes('廉價航空以不含行李的票價比較');
+    const kinds = {
+      lcc: noBags ? '廉價航空，FareThai 以不含託運行李的票價比較。' : '廉價航空。',
+      fsc: '傳統航空。'
+    };
     const offers = [];
     for (const row of html.split('<tr>').slice(1)) {
       const cells = row.split('</tr>', 1)[0].split('</td>');
@@ -129,10 +141,11 @@ function createSource({ validDate, cabins }) {
           !departure.startsWith(dates[5]) ||
           +dates[1] !== +departure.slice(5, 7) || +dates[2] !== +departure.slice(-2) ||
           +dates[3] !== +returnDate.slice(5, 7) || +dates[4] !== +returnDate.slice(-2)) continue;
+      const kind = cells[1].match(/<span class="tag (lcc|fsc)">(?:廉價航空|傳統航空)<\/span>$/)?.[1];
       offers.push({
         departure, returnDate, ...(identified ? {carrierCodes: carriers} : {}),
         airline, cabin: null, observedAt, price: Number(amount.replace(/,/g, '')),
-        stops: stops[1] === '直飛' ? 0 : Number(stops[2])
+        stops: stops[1] === '直飛' ? 0 : Number(stops[2]), ...(kind ? {details: kinds[kind]} : {})
       });
     }
     return offers;

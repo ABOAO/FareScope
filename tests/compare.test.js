@@ -93,3 +93,11 @@ test("all configured airline badges are bundled local PNG images", () => {
     assert.equal(asset.readUInt32BE(20),70);
   }
 });
+
+test("bilingual airline labels resolve to the same carrier without guessing shared brands", () => {
+  for (const [label, code] of [["捷星日本 Jetstar Japan", "GK"], ["泰瑞航空（原德威）", "TW"], ["春秋航空 Spring Airlines", "9C"],
+    ["菲律賓亞航 AirAsia", "Z2"], ["泰國越捷航空公司", "VZ"], ["海南航空 Hainan Airlines", "HU"]]) {
+    assert.equal(carrierFor({ airline: label })?.code, code, label);
+  }
+  for (const label of ["亞洲航空 AirAsia", "AirAsia", "Jetstar"]) assert.equal(carrierFor({ airline: label })?.code, null, label);
+});

@@ -8,6 +8,6 @@
 
 ## 圖示
 
-`assets/mark.svg` 及頁面內的符號使用本專案的 SVG 路徑。航空公司名稱以[桃園機場提供的名稱與代碼](https://www.taoyuan-airport.com/720view/vr.html)和各查價來源為對照。小圖示採用 Google Flights 公開提供的 [70px 航空公司圖示](https://www.gstatic.com/flights/airline_logos/70px/CI.png)，原始網址以航空公司代碼替換範例中的 CI。本站於 2026-12-15 將 44 張 PNG 存在 `assets/airlines/`，在本機及靜態頁面都不需要呼叫第三方圖床。
+`assets/mark.svg` 及頁面內的符號使用本專案的 SVG 路徑。航空公司名稱以[桃園機場提供的名稱與代碼](https://www.taoyuan-airport.com/720view/vr.html)和各查價來源為對照。小圖示採用 Google Flights 公開提供的 [70px 航空公司圖示](https://www.gstatic.com/flights/airline_logos/70px/CI.png)，原始網址以航空公司代碼替換範例中的 CI。本站於 2026-12-15 將 54 張 PNG 存在 `assets/airlines/`，在本機及靜態頁面都不需要呼叫第三方圖床。
 
 圖示只用於辨識來源，商標屬各航空公司。公開發行前請確認使用條件。名稱無法對應到已知代碼時顯示文字與通用圖示，聯程則以組合名稱標示。未標明航空公司的票價只顯示於售票來源和明細。

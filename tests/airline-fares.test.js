@@ -89,3 +89,12 @@ test("only configured airport pairs generate requests, including Taiwan regional
   const { offers } = await fixture(page("vn", [{ ...fare, destinationAirportCode: "HAN" }]), { destination: "HAN" });
   assert.equal(offers[0].url, "https://www.vietnamairlines.com/en-tw/flights-from-taipei-to-hanoi");
 });
+
+test("airline pages pass on their own fare-age disclaimer in Chinese or English", async () => {
+  for (const text of ["*顯示金額為過去 48 小時內找到的票價。", "*Fares displayed have been collected within the last 48hrs."]) {
+    const html = page("jx", [fare]) + `<div data-test="disclaimer">${text}</div>`;
+    const { offers } = await fixture(html);
+    assert.equal(offers[0].details, "官網標示為過去 48 小時內查得的票價，訂位時可能已變動。");
+  }
+  assert.equal((await fixture(page("jx", [fare]) + '<div data-test="disclaimer">其他條款</div>')).offers[0].details, undefined);
+});

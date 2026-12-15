@@ -156,6 +156,8 @@ function createSource({ cabins, validDate }) {
       throw new Error("航空公司票價頁格式不符");
     }
 
+    // The page's own disclaimer gives the age of the displayed fares.
+    const recent = /data-(?:att|test)="(?:fare-)?disclaimer"[^>]*>[^<]*(?:過去\s*48\s*小時內|within the last 48\s*hrs?\b)/i.test(html);
     const offers = new Map();
     function add(departure, returnDate, price) {
       if (!validDate(departure) || departure < earliest || !validDate(returnDate) || returnDate < departure ||
@@ -163,7 +165,8 @@ function createSource({ cabins, validDate }) {
       const key = [departure, returnDate, price].join("/");
       offers.set(key, {
         seller: name, airline: name, carrierCodes: [code], origin, destination, departure, returnDate, price,
-        cabin: cabins[cabin], adults: 1, duration: null, stops: null, url
+        cabin: cabins[cabin], adults: 1, duration: null, stops: null, url,
+        ...(recent ? { details: "官網標示為過去 48 小時內查得的票價，訂位時可能已變動。" } : {})
       });
     }
 

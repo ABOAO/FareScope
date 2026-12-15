@@ -328,3 +328,21 @@ test("frontend accepts only fresh same-trip references from a matching successfu
   assert.equal((await read([{ ...base, cabin: null }], success)).offers.length, 1);
   assert.deepEqual((await read([{ ...base, cabin: null }], success, { ...trip, cabin: "business" })).offers, []);
 });
+
+test("frontend keeps each leg's departure time only when it falls on that leg's travel date", async () => {
+  const seller = "GoCarry", url = "https://cheapfly.gocarry.tw/snapshot/12?passengers=1";
+  const base = { ...trip, seller, url, kind: "reference", airline: "酷航 (TR)", cabin: null, stops: null,
+    readAt: new Date().toISOString(), price: 7739, departureTime: "2095-12-28 14:25", returnTime: "2096-01-01 19:45" };
+  const read = async row => (await gas.search(endpoint, trip, undefined,
+    async () => Response.json({ schema, sources: [{ name: seller, status: "ok" }], offers: [row] }))).offers[0];
+  const kept = await read(base);
+  assert.equal(kept.departureTime, "2095-12-28 14:25");
+  assert.equal(kept.returnTime, "2096-01-01 19:45");
+  for (const [departureTime, returnTime] of [["2095-12-29 14:25", "2096-01-02 19:45"], ["2095-12-28 24:00", "2096-01-01"],
+    [{ toString: () => "2095-12-28 14:25" }, "2096-01-01 19:45<script>"]]) {
+    const dropped = await read({ ...base, departureTime, returnTime });
+    assert.equal(dropped.price, 7739);
+    assert.equal(dropped.departureTime, undefined);
+    assert.equal(dropped.returnTime, undefined);
+  }
+});

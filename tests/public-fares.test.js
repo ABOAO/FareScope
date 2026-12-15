@@ -132,3 +132,21 @@ test("only known route pages are fetched and no date or credential is forwarded"
     assert.ok(routes.includes(route), route);
   }
 });
+
+test("FareThai labels low-cost rows and repeats the page's baggage basis only when stated", async () => {
+  const lcc = row.replace("<span>範例</span>", '<span class="tag lcc">廉價航空</span>');
+  const fsc = row.replace("<span>範例</span>", '<span class="tag fsc">傳統航空</span>').replace("9,000", "12,000");
+  const note = "廉價航空以不含行李的票價比較。";
+  const stated = await fixture(chinaPage([]), header + note + lcc + fsc);
+  assert.deepEqual(stated.offers.map(o => o.details), ["廉價航空，FareThai 以不含託運行李的票價比較。", "傳統航空。"]);
+  const silent = await fixture(chinaPage([]), header + lcc + row.replace("9,000", "9,100"));
+  assert.deepEqual(silent.offers.map(o => o.details), ["廉價航空。", undefined]);
+});
+
+test("China Airlines repeats the page's 48-hour fare age only from its own disclaimer", async () => {
+  const disclaimer = '<p data-att="fare-disclaimer">*顯示費用為過去48小時內的票價，但有可能於預訂時已無相同價格。</p>';
+  const dated = await fixture(chinaPage([fare]) + calendar + disclaimer, header);
+  assert.deepEqual([...new Set(dated.offers.map(o => o.details))], ["官網標示為過去 48 小時內查得的票價，訂位時可能已變動。"]);
+  const plain = await fixture(chinaPage([fare]) + calendar + "<p>過去48小時內</p>", header);
+  assert.ok(plain.offers.every(o => o.details === undefined));
+});

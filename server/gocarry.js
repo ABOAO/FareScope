@@ -30,7 +30,7 @@ function createSource({ validDate }) {
 
   function parseCard(card, { origin, destination, adults = 1 }, direct) {
     const route = card.match(/deal-route-main">\s*([A-Z]{3})(?:｜[^<→]*)?\s*→\s*([A-Z]{3})(?:｜[^<]*)?\s*<\/div>/);
-    const dates = card.match(/>日期<\/span>\s*<span class="deal-meta-value">\s*(\d{4}-\d\d-\d\d)\s*\/\s*(\d{4}-\d\d-\d\d)(?: \d\d:\d\d)?\s*<\/span>/);
+    const dates = card.match(/>日期<\/span>\s*<span class="deal-meta-value">\s*(\d{4}-\d\d-\d\d)\s*\/\s*(\d{4}-\d\d-\d\d)(?: (\d\d:\d\d))?\s*<\/span>/);
     const path = card.match(/href="(\/snapshot\/\d+\?passengers=[1-8])"/)?.[1];
     if (!path?.endsWith("passengers=" + adults)) return null;
     // Multi-person cards also contain an estimated total in a small tag.
@@ -48,10 +48,18 @@ function createSource({ validDate }) {
     const carrierCodes = [...new Set(codes.filter(code => /[A-Z]/.test(code)))];
     const source = card.match(/>來源<\/span>\s*<span class="deal-meta-value">([^<]{1,180})<\/span>/)?.[1].trim();
     const observedAt = card.match(/>更新時間<\/span>\s*<span class="deal-meta-value">(\d\d-\d\d \d\d:\d\d)<\/span>/)?.[1];
+    // Local departure times of both legs. The outbound label repeats only the
+    // month and day, which must agree with the card's own departure date.
+    const clock = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value || "");
+    const leave = card.match(/>去程時間<\/span>\s*<strong>\s*(\d\d)\/(\d\d)\s+(\d\d:\d\d)\s*<\/strong>/);
+    const departureTime = leave && clock(leave[3]) && leave[1] === dates[1].slice(5, 7) &&
+      leave[2] === dates[1].slice(8) ? dates[1] + " " + leave[3] : null;
+    const returnTime = clock(dates[3]) ? dates[2] + " " + dates[3] : null;
     return {
       origin, destination, departure: dates[1], returnDate: dates[2], price, seller: name,
       airline, ...(carrierCodes.length ? { carrierCodes } : {}),
       cabin: null, duration: null, stops: direct ? 0 : null, url: host + path, observedAt,
+      ...(departureTime ? { departureTime } : {}), ...(returnTime ? { returnTime } : {}),
       details: source ? "GoCarry 所列票價來源為 " + source : ""
     };
   }

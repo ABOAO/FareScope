@@ -1,6 +1,6 @@
 "use strict";
 
-function setupComparison({ $, node, button, link, icon, price, stopText, observed, openQuote, initialView = "airline" }) {
+function setupComparison({ $, node, button, link, icon, price, stopText, timeText = () => "", observed, openQuote, initialView = "airline" }) {
   const { compare, carrierFor } = FareCompare;
   const chart = $("price-chart");
   const mobile = window.matchMedia("(max-width: 900px)");
@@ -52,6 +52,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, observe
     const title = node("div");
     const subtitle = [carrier?.code, stopText(item), item.cabin || "艙等未確認"];
     title.append(node("strong", "", carrier?.name || "未標明航空公司"), node("small", "", subtitle.filter(Boolean).join(" · ")));
+    if (timeText(item)) title.append(node("small", "", timeText(item)));
     head.append(logo(carrier), title);
     if (!row.delta) head.append(node("span", "lowest", "最低價"));
     body.append(head);

@@ -64,3 +64,16 @@ test("SOAR a limit of one stop is neither guaranteed direct nor a guaranteed con
   assert.ok(offers.every(o => o.stops === null));
   assert.match(offers[0].details, /最多轉機 1 次/);
 });
+
+test("SOAR attaches the published baggage rule only to a fare naming the very same airline", async () => {
+  const bags = `<div class="route-note"><b>哪幾家在飛、行李要加多少</b>：<div>・樂桃航空——一般票種不含託運，加購約 $930／程</div>` +
+    `<div>・長榮航空——一般票種含託運行李</div>行李規則以各航空公司官網為準。</div><p class="route-note">交通</p>`;
+  const { offers } = await read(page + bags);
+  const byAirline = Object.fromEntries(offers.filter(o => o.departure === "2026-12-28").map(o => [o.airline, o.details]));
+  assert.equal(byAirline["樂桃航空"], "樂桃航空一般票種不含託運，加購約 $930／程，以航空公司官網為準。");
+  assert.match(byAirline["酷航"], /廉航票價不含託運行李/);
+  assert.match(byAirline[""], /廉航票價不含託運行李/);
+  const limited = page.replaceAll("-4\"", "-4?s=1\"").replace("價格為直航總價", "價格為最多轉機 1 次的總價");
+  const peach = (await read(limited + bags)).offers.find(o => o.airline === "樂桃航空");
+  assert.match(peach.details, /^最多轉機 1 次。樂桃航空一般票種不含託運/);
+});

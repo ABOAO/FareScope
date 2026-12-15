@@ -103,3 +103,21 @@ test("GoCarry distinguishes missing pages, no fares, and unsupported routes", as
   await assert.rejects(search(query, fixture(form + "共 1 筆")));
   await assert.rejects(search(query, { fetchImpl: async () => new Response("", { status: 503 }) }));
 });
+
+test("GoCarry keeps each leg's local departure time only when the card's own date agrees", async () => {
+  const timed = card.replace('<div class="deal-route-main">',
+    '<div><span>去程時間</span>\n<strong>\n 12/31\n 08:05\n</strong></div><div class="deal-route-main">');
+  const [offer] = (await search(query, fixture(form + timed))).offers;
+  assert.equal(offer.departureTime, "2095-12-31 08:05");
+  assert.equal(offer.returnTime, "2096-01-05 13:20");
+  for (const [from, to] of [["12/31\n 08:05", "12/30\n 08:05"], ["08:05", "24:05"]]) {
+    const [other] = (await search(query, fixture(form + timed.replace(from, to)))).offers;
+    assert.equal(other.departureTime, undefined);
+    assert.equal(other.returnTime, "2096-01-05 13:20");
+  }
+  const [untimed] = (await search(query, fixture(form + card.replace("2096-01-05 13:20", "2096-01-05")))).offers;
+  assert.equal(untimed.departureTime, undefined);
+  assert.equal(untimed.returnTime, undefined);
+  const [late] = (await search(query, fixture(form + card.replace("13:20", "25:20")))).offers;
+  assert.equal(late.returnTime, undefined);
+});

@@ -20,9 +20,24 @@ function createSource() {
     越南航空: "VN", 聯合航空: "UA", 加拿大航空: "AC", 荷蘭皇家航空: "KL"
   }));
 
-  function withAirline(offer, airline, price) {
+  // The route page lists the usual baggage allowance by airline. Attach a
+  // note only to a fare that names exactly the same airline.
+  function baggageNotes(html) {
+    const block = html.split("<b>哪幾家在飛、行李要加多少</b>")[1]?.split(/<\/section>|<p\b/, 1)[0] ?? "";
+    const notes = new Map();
+    for (const [, airline, note] of block.matchAll(/<div>・([^<—]{1,40})——([^<]{1,80})<\/div>/g)) {
+      notes.set(airline.trim(), note.trim());
+    }
+    return notes;
+  }
+
+  function withAirline(offer, airline, price, baggage, stopsNote) {
     const code = carrierByName.get(airline);
-    return { ...offer, airline, price, ...(code ? { carrierCodes: [code] } : {}) };
+    const note = baggage.get(airline);
+    return {
+      ...offer, airline, price, ...(code ? { carrierCodes: [code] } : {}),
+      ...(note ? { details: stopsNote + airline + note + "，以航空公司官網為準。" } : {})
+    };
   }
 
   function summaryFares(html, byLink) {
@@ -36,16 +51,18 @@ function createSource() {
     if (!base || base.price !== Number(lead[1].replace(/,/g, "")) ||
         +base.departure.slice(5, 7) !== +lead[2] || +base.departure.slice(8) !== +lead[3] ||
         Date.parse(base.returnDate) - Date.parse(base.departure) !== (+lead[4] - 1) * 86400000) return [];
-    const details = (summary.includes("價格為最多轉機 1 次的總價") ? "最多轉機 1 次。" : "") +
+    const stopsNote = summary.includes("價格為最多轉機 1 次的總價") ? "最多轉機 1 次。" : "";
+    const details = stopsNote +
       (summary.includes("廉航都沒有含行李") ? "廉航票價不含託運行李，其他航空依票種而定。" : "託運行李依票種而定。");
     const offer = { ...base, details };
+    const baggage = baggageNotes(html);
     byLink.set(lead[5], offer);
     const extra = [];
     const seen = new Set();
     for (const [, note] of summary.matchAll(/<div class="route-note">([^<]{1,600})<\/div>/g)) {
       const lowest = note.match(/^這個最低價是([^；、。，$]{1,40})；同一天其他航空：/)?.[1].trim();
       if (lowest && !seen.size) {
-        byLink.set(lead[5], withAirline(offer, lowest, base.price));
+        byLink.set(lead[5], withAirline(offer, lowest, base.price, baggage, stopsNote));
         seen.add(lowest);
       }
       const others = note.match(/(?:^|；)同一天(?:我們查到的)?其他航空：(.+)$/)?.[1];
@@ -56,7 +73,7 @@ function createSource() {
         const airline = match[1].trim();
         const price = Number(match[2].replace(/,/g, ""));
         if (!airline || seen.has(airline) || !Number.isSafeInteger(price) || price < base.price) continue;
-        extra.push(withAirline(offer, airline, price));
+        extra.push(withAirline(offer, airline, price, baggage, stopsNote));
         seen.add(airline);
       }
     }

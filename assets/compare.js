@@ -19,15 +19,26 @@
     "5J":["宿霧太平洋航空","宿霧航空","Cebu Pacific"], CA:["中國國際航空","中國國航","Air China"],
     MU:["中國東方航空","東方航空","China Eastern Airlines"], CZ:["中國南方航空","南方航空","China Southern Airlines"],
     ZH:["深圳航空","Shenzhen Airlines"], B7:["立榮航空","UNI Air"], AE:["華信航空","Mandarin Airlines"],
-    ZE:["易斯達航空","Eastar Jet"], TW:["德威航空","T'way Air"], LJ:["真航空","Jin Air"],
-    BX:["釜山航空","Air Busan"], VZ:["泰越捷航空","Thai Vietjet Air"], NX:["澳門航空","Air Macau"],
+    ZE:["易斯達航空","Eastar Jet"], TW:["德威航空","泰瑞航空","泰瑞航空(原德威)","T'way Air","Trinity Airways"], LJ:["真航空","Jin Air"],
+    BX:["釜山航空","Air Busan"], VZ:["泰越捷航空","泰國越捷航空","泰國越捷航空公司","Thai Vietjet Air"], NX:["澳門航空","Air Macau"],
     AK:["馬來西亞亞洲航空","AirAsia Malaysia"], D7:["全亞洲航空","AirAsia X"],
-    MH:["馬來西亞航空","Malaysia Airlines"], MF:["廈門航空","XiamenAir","Xiamen Airlines"]
+    MH:["馬來西亞航空","Malaysia Airlines"], MF:["廈門航空","XiamenAir","Xiamen Airlines"],
+    "9C":["春秋航空","Spring Airlines"], Z2:["菲律賓亞洲航空","菲律賓亞航","菲律賓亞航 AirAsia","Philippines AirAsia","AirAsia Philippines"],
+    FD:["泰國亞洲航空","Thai AirAsia"], HB:["香港大灣區航空","大灣區航空","Greater Bay Airlines"],
+    SC:["山東航空","Shandong Airlines"], FM:["上海航空","Shanghai Airlines"], HU:["海南航空","Hainan Airlines"],
+    AS:["阿拉斯加航空","Alaska Airlines"], EY:["阿提哈德航空","Etihad Airways","Etihad"],
+    NU:["日本越洋航空","JTA","Japan Transocean Air"]
   };
   const normalize = s => s.normalize("NFKC").toLowerCase().replaceAll("臺","台").replace(/\s/g, "");
   const aliases = new Map();
-  for (const [code, [name, ...more]] of Object.entries(carriers)) {
-    for (const alias of [code, name, name + code, ...more, ...more.map(en => name + en)]) aliases.set(normalize(alias), code);
+  // Sources often print a Chinese and an English name together, such as
+  // "捷星日本 Jetstar Japan". Combine names of the same carrier only.
+  const latin = s => /^[\x20-\x7e]+$/.test(s);
+  for (const [code, names] of Object.entries(carriers)) {
+    const local = names.filter(s => !latin(s)), english = names.filter(latin);
+    for (const alias of [code, ...names, names[0] + code, ...local.flatMap(zh => english.map(en => zh + en))]) {
+      aliases.set(normalize(alias), code);
+    }
   }
 
   function carrierFor(offer) {
