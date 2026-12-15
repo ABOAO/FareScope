@@ -194,6 +194,34 @@ test("LINE 旅遊重複同一查詢直到更新完成，過程中的價格不採
   assert.deepEqual(refused.sources, [{ name: "LINE 旅遊", status: "blocked", count: 0 }]);
 });
 
+test("LINE 旅遊保留同頁較後面的航空公司，排除人數總價與航段時間矛盾的票卡", async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => lineItem({ total: 16000 + i }));
+  const other = lineItem({ total: 18000, out: [lineSeg("TPE", "NRT", "BR", "長榮航空", "198")] });
+  other.adtPaxFare = 9000;
+  const wrongDate = lineItem();
+  wrongDate.itineraryInfo[1][0].departDate = "2027-02-26T22:05:00";
+  const items = [...rows, other, wrongDate, { ...other, adtPaxFare: 18000 }, lineItem({ depart: "2027-02-20T" })];
+  const calls = [];
+  const found = await agency.search(query, { only: ["line"], fetchImpl: async (url, init) => {
+    calls.push(JSON.parse(init.body).pageSize);
+    return Response.json(lineReply(items));
+  } });
+  assert.deepEqual(calls, [100]);
+  assert.equal(found.offers.length, 51);
+  assert.equal(found.offers.at(-1).carrierCodes[0], "BR");
+});
+
+test("易飛限流時不重試，仍保留 LINE 旅遊的報價", async () => {
+  const calls = [];
+  const found = await agency.search(query, { only: ["ezfly", "line"], fetchImpl: async url => {
+    calls.push(new URL(url).hostname);
+    return url.includes("ezfly") ? new Response("", { status: 429 }) : Response.json(lineReply([lineItem()]));
+  } });
+  assert.deepEqual(calls.sort(), ["ed.ezfly.com", "travel.line.me"]);
+  assert.deepEqual(found.sources.map(s => s.status), ["limited", "ok"]);
+  assert.deepEqual(found.offers.map(row => row.seller), ["LINE 旅遊"]);
+});
+
 // Shortened from a 可樂旅遊 MpQuery answer on 2026-12-15.
 const colaItem = ({ total = 28832, each = 14416, from = "TPE", to = "NRT", at = "2027-02-20T14:25:00", stops = 0, flights = [["TR", "酷航", "TR874"]] } = {}) =>
   ({ Total_Price: total, Breakdown_Price: each, Segment_Content: { Departure_LocCode: from, Arrival_LocCode: to, Departure_DateTime: at,

@@ -16,6 +16,12 @@ async function main() {
     const published = process.argv.includes("--published");
     const root = published ? "https://aboao.github.io/FareScope/" : pathToFileURL(resolve(__dirname, "../index.html")).href;
     const page = await browser.newPage({ locale: "zh-TW", timezoneId: "Asia/Taipei", reducedMotion: "reduce" });
+    // Load only the deployed static files. Shared links and the search button
+    // can both start live searches. Exercise those separately with fixtures.
+    if (published) await page.route("**/*", route => {
+      const req = route.request();
+      return req.method() === "GET" && req.url().startsWith(root) ? route.continue() : route.abort();
+    });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("response", response => { if (response.status() >= 400) errors.push(response.url()); });
@@ -34,8 +40,10 @@ async function main() {
       assert.equal(await field("by-seller").getAttribute("aria-pressed"), "true");
       assert.ok(await field("load-error").isHidden());
       assert.ok(await field("archive-error").isHidden());
+      await page.locator("#search:enabled").waitFor();
       const rows = await page.locator("#price-chart .chart-row").count();
       await click("search");
+      await page.locator("#search:enabled").waitFor();
       assert.equal(await field("by-seller").getAttribute("aria-pressed"), "true");
       assert.equal(await page.locator("#price-chart .chart-row").count(), rows);
       if (published) assert.equal(new URL(page.url()).search, compact);

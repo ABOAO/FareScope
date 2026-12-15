@@ -14,18 +14,19 @@
   <script defer src="./assets/airports.js?v=051"></script>
   <script defer src="./assets/places.js?v=051"></script>
   <script defer src="./assets/picker.js?v=051"></script>
-  <script defer src="./assets/sites.js?v=056"></script>
+  <script defer src="./assets/sites.js?v=057"></script>
   <script defer src="./assets/archive.js?v=051"></script>
-  <script defer src="./assets/coverage.js?v=056"></script>
+  <script defer src="./assets/coverage.js?v=057"></script>
+  <script defer src="./assets/agency-fares.js?v=057"></script>
   <script defer src="./assets/bridge.js?v=056"></script>
   <script defer src="./assets/gas.js?v=054"></script>
   <script id="reference-script" defer src="./assets/reference.js?v=053"></script>
   <script defer src="./assets/workbook.js?v=051"></script>
   <script defer src="./assets/compare.js?v=054"></script>
-  <script defer src="./assets/chart.js?v=054"></script>
+  <script defer src="./assets/chart.js?v=057"></script>
   <script defer src="./assets/fare-session.js?v=056"></script>
   <script defer src="./assets/paste-fares.js?v=053"></script>
-  <script defer src="./assets/app.js?v=056"></script>
+  <script defer src="./assets/app.js?v=057"></script>
 </head>
 <body>
   <svg id="symbols" width="0" height="0" aria-hidden="true">
@@ -103,14 +104,14 @@
     </section>
     <dialog id="connect" aria-labelledby="connect-title">
       <div class="picker-head"><h2 id="connect-title">指定日期查價</h2><button class="close" type="button" aria-label="關閉查價設定" id="connect-close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-      <p>公開版比對曾查到的票價。要查任選日期，請選擇以下方式，也可直接前往各站。</p>
+      <p>網頁版會先比對已存票價。開啟行程連結時，若找不到符合條件的報價，瀏覽器會自動向易飛和 LINE 旅遊查詢。也可使用以下方式查更多來源。</p>
       <h3>使用這台電腦的 FareScope</h3>
       <p>在專案內執行 <code>npm ci</code> 及 <code>npm start</code>，安裝 Chrome 後可查指定日期。按「用本機查價」會把行程傳到這台電腦的 4173 埠。連線成功後會在此分頁保持啟用，並暫存指定日期的公開報價 10 分鐘。</p>
       <label id="local-option" class="check"><input id="local-check" type="checkbox">在這個分頁保持本機查價連線</label>
       <a id="local-link" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:4173/">在本機版開啟此行程 ↗</a>
       <h3>使用 Chrome 擴充功能</h3>
       <p>在電腦上下載並解壓，於 <code>chrome://extensions</code> 開啟開發人員模式，載入解壓後的資料夾，再重新整理公開版。按查詢會開啟山富、Google 航班、KAYAK、Trip.com、易遊網、雄獅和 Wego 的背景分頁，比對畫面中的公開票價，並向 FunTime、易飛和 LINE 旅遊查詢指定日期的票價。</p>
-      <a download href="./assets/farescope-extension.zip?v=056">下載擴充功能 ZIP</a>
+      <a download href="./assets/farescope-extension.zip?v=057">下載擴充功能 ZIP</a>
       <a href="https://github.com/ABOAO/FareScope/blob/main/docs/extension.md" target="_blank" rel="noopener noreferrer">安裝與權限說明 ↗</a>
       <details id="gas-option">
         <summary>使用自己的 Google Apps Script</summary>

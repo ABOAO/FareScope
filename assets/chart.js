@@ -116,7 +116,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, timeTex
     const carrier = node("span", "chart-name");
     const name = node("span", "", title);
     if (outbound) name.append(node("small", "", "去程 · 回程待選"));
-    if (["reference","portal","flightlist"].includes(row.offers[0].kind) && row.offers[0].taxes !== "含稅") {
+    if (["reference","exact","portal","flightlist"].includes(row.offers[0].kind) && row.offers[0].taxes !== "含稅") {
       name.append(node("small", "", "稅費待確認"));
     }
     carrier.append(logo(row), name);

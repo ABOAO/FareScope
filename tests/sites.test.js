@@ -110,6 +110,27 @@ test("verified comparison links use the right market, dates and stop filters", (
   assert.ok(!decoded.includes("(\0"));
 });
 
+test("LINE round trips preserve both local dates, airport and city pairs, and optional direct filter", () => {
+  const link = url("line", { destination: "SFO", returnDate: "2027-03-31" });
+  const p = link.searchParams;
+  assert.equal(link.pathname, "/flights/list");
+  assert.equal(p.get("roundType"), "1");
+  assert.equal(p.get("linePointsRebateOnly"), "0");
+  assert.equal(p.get("maxTransferCount"), "0");
+  assert.equal(params("line", { direct: false }).has("maxTransferCount"), false);
+  assert.deepEqual(result("line").fields, ["航線", "日期", "人數", "艙等", "直飛含中停"]);
+  assert.deepEqual(p.getAll("departureAirports"), ["TPE", "SFO"]);
+  assert.deepEqual(p.getAll("arrivalAirports"), ["SFO", "TPE"]);
+  const days = p.getAll("departureDates").map(value => new Date(Number(value)));
+  assert.deepEqual(days.map(d => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getUTCHours()]),
+    [[2027, 3, 1, 0], [2027, 3, 31, 0]]);
+  const tokyo = params("line", { origin: "TSA" });
+  assert.deepEqual(tokyo.getAll("departureAirports"), ["TSA", "NRT"]);
+  assert.deepEqual(tokyo.getAll("departureCities"), ["TPE", "TYO"]);
+  assert.deepEqual(tokyo.getAll("arrivalCities"), ["TYO", "TPE"]);
+  assert.deepEqual(result("line", { destination: "XYZ" }).fields, []);
+});
+
 test("GoCarry requests exact dates, with the direct filter only when selected", () => {
   assert.equal(url("gocarry").pathname, "/snapshots");
   assert.deepEqual(Object.fromEntries(params("gocarry")), {
@@ -126,6 +147,7 @@ test("GoCarry requests exact dates, with the direct filter only when selected", 
 test("provider links use the requested number of adults and each site's cabin codes", () => {
   const cases = [
     ["lion", "Adt", "ClsType", "1 2 3 4"],
+    ["line", "numOfAdult", "cabinClass", "1 2 3 4"],
     ["ezfly", "Adt", "Class", "1 2 3 4"],
     ["eztravel", "adults", "cabintype", "tourist seniortourist business first"],
     ["trip", "adult", "class", "y s c f"],

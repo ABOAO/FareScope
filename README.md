@@ -6,11 +6,12 @@
 
 ## 查指定日期
 
-[桃園到西雅圖跨年比價](https://aboao.github.io/FareScope/?trip=TPE-SEA-20261228-20270101) · [桃園到洛杉磯跨年比價](https://aboao.github.io/FareScope/?trip=TPE-LAX-20261228-20270101)
+[桃園到舊金山 2027 年 3 月比價](https://aboao.github.io/FareScope/?trip=TPE-SFO-20270301-20270331-1-economy-all-airline) · [桃園到西雅圖跨年比價](https://aboao.github.io/FareScope/?trip=TPE-SEA-20261228-20270101) · [桃園到洛杉磯跨年比價](https://aboao.github.io/FareScope/?trip=TPE-LAX-20261228-20270101)
 
 - 查詢後可複製網址列的短連結。連結保留機場、去回日期、人數、艙等、直飛條件與比較方式，不含手動登錄金額或即時查價結果。
-- 公開版直接比對近 7 天讀取的同日參考價。每個網站會標出已收錄的金額、其他日期筆數、讀取狀態或可帶入的條件。沒有報價時仍可直接進入對應的售票頁。
-- 要查其他日期，可以在電腦安裝 [Chrome 擴充功能](docs/extension.md)，或使用下方的本機查價服務。在 GitHub Pages 按「用本機查價」，瀏覽器可能會要求本機網路權限。連線成功後此分頁會沿用本機設定，可在「查價設定」中取消。指定日期的公開查詢結果最多保留 6 組，在此分頁 10 分鐘內可復原。
+- **開啟行程連結**時，網頁先比對近 7 天的公開參考價與本分頁 10 分鐘內的指定日期報價。沒有符合條件的票價，就自動向[易飛和 LINE 旅遊](docs/exact-fares.md#旅行社查價介面)查詢。其他日期、艙等未確認或多人查詢時的單人參考價都不會阻止補查。
+- **自行修改條件**後按「查詢票價」，GitHub Pages 預設會直接向這兩站查詢，無須安裝擴充功能。各站分開回報結果，請點查價來源查看狀態。若遇限流或無符合報價，可稍後重新查詢或前往售票網站。指定日期的公開結果最多保留 6 組。
+- 要查更多網站，可以在電腦安裝 [Chrome 擴充功能](docs/extension.md)，或使用下方的本機查價服務。在 GitHub Pages 按「用本機查價」，瀏覽器可能會要求本機網路權限。連線成功後此分頁會沿用本機設定，可在「查價設定」中取消。
 - 也可在「記錄票價」選「貼上山富搜尋結果」。請複製相同條件的整段搜尋摘要與去程票卡，確認預覽後加入。回程待選的價格不列入雙程直飛。
 - [Google Apps Script](docs/apps-script.md) 可選擇性更新公開航線頁，沒有 Chrome，也不能保證涵蓋任選日期。預設關閉。
 - [山富旅遊及 Google 航班](docs/exact-fares.md)的部分結果是選定日期的來回參考總價，僅確定去程航空。Chrome 擴充功能也會讀取 Trip.com 和易遊網 ezTravel 的去程列表，同樣標示回程待選；雄獅旅遊、KAYAK 和 Wego 的票卡已配對去回程，並向 FunTime、易飛和 LINE 旅遊查詢已配對的來回價。圖表用「去程 · 回程待選」分列，實際搭配可能改變價格。雙程直飛只保留兩程皆可確認的報價。
@@ -47,7 +48,7 @@ npm start
 | 公開行程查詢 | 本機 Chrome 查詢山富、Google 航班及[日本航空、星宇、國泰](docs/sites.md) | 官網指定日讀取限一人經濟艙，需在原站確認回程、稅費和座位。網站驗證或動態載入失敗時會標示狀態 |
 | 本機個人查詢 | 另勾選 [FlightList](https://www.flightlist.io/documentation/mcp-server/) 即可在本機查指定日期及四種艙等 | 最多 5 位成人，一年內，最多 10 筆，稅費及各段艙等請回原站確認。[僅限個人使用](https://www.flightlist.io/terms/)，不公開轉發、不暫存或匯出 |
 | 合作查價 | [Skyscanner](docs/skyscanner.md) 的售票商報價、[SerpApi 取得的 Google 航班](docs/serpapi.md) 單組行程賣家比價 | 要有對應服務的金鑰。賣家依實際上游結果而定，未用正式金鑰實測 |
-| [查票網站](docs/sites.md) | 13 家台灣旅行社、8 個國際訂票網站、12 個比價平台、35 家航空公司 | 外站需自行確認票價。桃園到洛杉磯有 27 站能傳去回日期，其中 22 站可傳人數及艙等。每個入口均標示可傳條件 |
+| [查票網站](docs/sites.md) | 13 家台灣旅行社、8 個國際訂票網站、12 個比價平台、35 家航空公司 | 外站需自行確認票價。桃園到洛杉磯有 29 站能傳去回日期，其中 24 站可傳人數及艙等。每個入口均標示可傳條件 |
 
 公開來源涵蓋桃園、松山、高雄和台中出發的部分航線。從美國、其他台灣機場出發或自訂目的地時仍可使用查票入口、記錄、支援該航線的個人查詢及有設定的合作服務。GoCarry 和 Skyscanner API 最多支援 8 位成人。Skyscanner 部分航段可能沒有獨立艙等資訊，付款前請確認各航段艙等、行李、稅費及座位。
 
@@ -59,7 +60,7 @@ npm start
 
 ## 靜態網站與原型
 
-直接開啟 `index.html` 或用 GitHub Pages 發佈根目錄，保留 `assets/` 與 `demo.html`。靜態頁不執行 Node 服務，會排除過期與已出發的報價。可使用查票連結、記錄及匯出。
+直接開啟 `index.html` 或用 GitHub Pages 發佈根目錄，保留 `assets/` 與 `demo.html`。靜態頁不執行 Node 服務，會排除過期與已出發的報價。透過 HTTP 或 HTTPS 開啟才會向旅行社補查。直接開檔仍可離線比對、記錄及匯出。
 
 維護者可用以下指令更新 `assets/reference.js`。第一個指令依可搜尋的機場清單逐條更新，使用同一頁的資料解析各艙等。第二個指令只更新列出的航線。第三個指令透過本機 Chrome 補查一組指定日期的單人經濟艙。使用前請確認資料來源適用條件並換成未來日期。
 
@@ -81,4 +82,4 @@ npm run observe -- TPE LAX 2026-12-28 2027-01-01
 npm run check
 ```
 
-包含 JavaScript 語法與離線測試。執行 `node scripts/verify-pages.js` 可用本機 Chrome 測直接開啟檔案，附加 `--published` 則檢查正式網址。詳見[架構與來源](docs/architecture.md)、[網站清單與驗證範圍](docs/sites.md)、[視覺素材](docs/visual-assets.md)和[實測紀錄](docs/verification.md)。
+包含 JavaScript 語法與離線測試。用本機 Chrome 執行 `node scripts/verify-fallback.js` 可離線驗證 Pages 補查、快取、限流與取消。執行 `node scripts/verify-pages.js` 可測直接開啟檔案，附加 `--published` 則檢查正式網址的靜態檔。詳見[架構與來源](docs/architecture.md)、[網站清單與驗證範圍](docs/sites.md)、[視覺素材](docs/visual-assets.md)和[實測紀錄](docs/verification.md)。

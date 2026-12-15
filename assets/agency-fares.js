@@ -1,9 +1,8 @@
 "use strict";
 
 // Date-specific search results that travel agencies publish to their own
-// result pages. Keep this file self-contained: Node (local server and the
-// daily snapshot) and the browser extension's service worker both load it,
-// and each passes in its own fetch.
+// result pages. The static site, Node and the extension each supply a fetch
+// implementation and select the sources available to them.
 (() => {
   const agencies = [];
   const compact = text => text.replace(/\s+/g, " ").trim();
@@ -14,7 +13,9 @@
     const timer = setTimeout(resolve, ms);
     signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new Error("aborted")); }, { once: true });
   });
-  const blocked = () => Object.assign(new Error("blocked"), { status: "blocked" });
+  const blocked = response => Object.assign(new Error("blocked"), {
+    status: response.status === 429 ? "limited" : "blocked"
+  });
   // Cloudflare and similar services answer a refused request with a page of
   // their own. Report it as blocked and never try to get past it.
   const refused = (response, text) => [401, 403, 429].includes(response.status) ||
@@ -118,7 +119,7 @@
         const get = async address => {
           const response = await fetchImpl(address, { headers: { Accept: "text/html, */*" }, signal, redirect: "error" });
           const text = await response.text();
-          if (refused(response, text)) throw blocked();
+          if (refused(response, text)) throw blocked(response);
           if (!response.ok) throw new Error("FunTime 無法讀取");
           return text;
         };
@@ -146,7 +147,7 @@
   const clock = iso => typeof iso === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(iso) ? iso.slice(0, 10) + " " + iso.slice(11, 16) : null;
   async function readJson(response) {
     const text = await response.text();
-    if (refused(response, text)) throw blocked();
+    if (refused(response, text)) throw blocked(response);
     if (!response.ok) throw new Error("無法讀取");
     return JSON.parse(text);
   }
@@ -247,6 +248,9 @@
   // search request every 3 seconds until the update is complete.
   {
     const classes = { economy: 1, premium_economy: 2, business: 3, first: 4 };
+    // Different sellers can fill a short page with the same airline's fares.
+    // Read one larger page instead of starting additional searches.
+    const pageSize = 100;
 
     function parse(query, json) {
       const { origin, destination, departure, returnDate, adults = 1, cabin = "economy" } = query;
@@ -257,10 +261,14 @@
       const offers = [];
       for (const item of data.items) {
         const [out, back] = Array.isArray(item.itineraryInfo) && item.itineraryInfo.length === 2 ? item.itineraryInfo : [];
+        const departureTime = clock(item.departTime), returnTime = clock(item.returnDepartTime);
         if (!out?.length || !back?.length || item.sellCurrCode !== "TWD" || !Number.isSafeInteger(item.totalFare) ||
+            (item.adtPaxFare != null && item.adtPaxFare * adults !== item.totalFare) ||
             out[0].departAirport !== origin || out.at(-1).arriveAirport !== destination ||
             back[0].departAirport !== destination || back.at(-1).arriveAirport !== origin ||
-            !String(item.departTime).startsWith(departure + "T") || !String(item.returnDepartTime).startsWith(returnDate + "T")) continue;
+            !departureTime?.startsWith(departure + " ") || !returnTime?.startsWith(returnDate + " ") ||
+            (out[0].departDate && clock(out[0].departDate) !== departureTime) ||
+            (back[0].departDate && clock(back[0].departDate) !== returnTime)) continue;
         const segments = [...out, ...back];
         // Some segments omit the cabin. Keep a row only if every stated cabin matches.
         if (segments.some(seg => seg.clsType != null && seg.clsType !== classes[cabin])) continue;
@@ -272,10 +280,10 @@
           carrierCodes: uniq(segments.map(seg => seg.marketingAirline)).filter(code => /^[A-Z0-9]{2}$/.test(code)),
           outboundStops: out.length - 1, returnStops: back.length - 1, stops: Math.max(out.length, back.length) - 1,
           duration: Number.isInteger(item.segmentDuration?.[0]) ? item.segmentDuration[0] : null,
-          departureTime: clock(item.departTime), returnTime: clock(item.returnDepartTime),
-          details: "去程 " + out.map(flight).join("/") + " " + clock(item.departTime).slice(11) + " " + origin + " → " + destination +
+          departureTime, returnTime,
+          details: "去程 " + out.map(flight).join("/") + " " + departureTime.slice(11) + " " + origin + " → " + destination +
             (out.length > 1 ? " · 轉機 " + (out.length - 1) + " 次" : " · 直飛") +
-            "\n回程 " + back.map(flight).join("/") + " " + clock(item.returnDepartTime).slice(11) + " " + destination + " → " + origin +
+            "\n回程 " + back.map(flight).join("/") + " " + returnTime.slice(11) + " " + destination + " → " + origin +
             (back.length > 1 ? " · 轉機 " + (back.length - 1) + " 次" : " · 直飛") +
             "\nLINE 旅遊列出 " + adults + " 位成人的總價" + (seller ? "，售票商為 " + seller : "") +
             "。未註明是否含稅與行李額度。"
@@ -285,12 +293,12 @@
     }
 
     agencies.push({
-      id: "line", name: "LINE 旅遊",
+      id: "line", name: "LINE 旅遊", limit: pageSize,
       supports: ({ adults = 1 }) => adults > 9 ? "adults" : true,
       parse,
       async search(query, fetchImpl, signal) {
         const { origin, destination, departure, returnDate, adults = 1, cabin = "economy", direct } = query;
-        const body = JSON.stringify({ page: 1, pageSize: 30,
+        const body = JSON.stringify({ page: 1, pageSize,
           flightSegments: [{ departDate: departure, fromAirport: origin, toAirport: destination },
             { departDate: returnDate, fromAirport: destination, toAirport: origin }],
           airlines: [], roundType: 1, numOfAdult: adults, numOfChildren: 0, numOfBaby: 0, cabinClass: classes[cabin],
@@ -384,7 +392,7 @@
     // Some agencies cannot filter direct flights. Keep the cheapest rows.
     return rows.filter(row => row && row.departure === departure && row.returnDate === returnDate &&
         Number.isSafeInteger(row.price) && row.price > 0 && row.price <= 99999999 && (!query.direct || row.stops === 0))
-      .sort((a, b) => a.price - b.price).slice(0, 40)
+      .sort((a, b) => a.price - b.price).slice(0, agency.limit ?? 40)
       .map(row => ({ ...row, origin, destination, adults, cabin: cabinNames[cabin], seller: agency.name }));
   }
 
@@ -397,7 +405,7 @@
         const offers = stamp(agency, query, await agency.search(query, fetchImpl, signal));
         return result(agency.name, offers.length ? "ok" : "empty", offers);
       } catch (error) {
-        return result(agency.name, error?.status === "blocked" ? "blocked" : "error");
+        return result(agency.name, ["blocked", "limited"].includes(error?.status) ? error.status : "error");
       }
     }));
     return { offers: results.flatMap(r => r.offers), sources: results.flatMap(r => r.sources) };

@@ -125,6 +125,7 @@
     ({ economy, premium_economy, business, first });
   const cabinCodes = {
     google: cabins(1, 2, 3, 4),
+    line: cabins(1, 2, 3, 4),
     skyscanner: cabins("economy", "premiumeconomy", "business", "first"),
     kayak: cabins("economy", "premium", "business", "first"),
     expedia: cabins("economy", "premium", "business", "first"),
@@ -220,6 +221,22 @@
           tfs: googleTrip(origin, destination, departure, returnDate, direct, adults, cabinCode),
           hl: "zh-TW", gl: "TW", curr: "TWD"
         }, filtered(route));
+      case "line": {
+        if (!fromCountry || !toCountry || from === to) return manual;
+        // LINE uses UTC midnight timestamps but renders each date in the
+        // visitor's timezone. Pick the UTC midnight within each local day.
+        const stamp = day => Math.ceil(Date.parse(day + "T00:00:00") / 86400000) * 86400000;
+        const leg = (a, b, day) => [
+          ["departureAirports", a], ["departureCities", cities[a] || a], ["departureDates", stamp(day)],
+          ["arrivalAirports", b], ["arrivalCities", cities[b] || b]
+        ];
+        return build("/flights/list", [
+          ["roundType", 1], ["cabinClass", cabinCode], ["numOfAdult", adults],
+          ["numOfChildren", 0], ["numOfBaby", 0], ["linePointsRebateOnly", 0],
+          ...(direct ? [["maxTransferCount", 0]] : []),
+          ...leg(origin, destination, departure), ...leg(destination, origin, returnDate)
+        ], filtered(route, "直飛含中停"));
+      }
       case "skyscanner":
         return build(`/transport/flights/${origin}/${destination}/${compact(departure)}/${compact(returnDate)}`, {
           currency: "TWD", locale: "zh-TW", market: "TW", cabinclass: cabinCode, adultsv2: adults

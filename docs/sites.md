@@ -6,7 +6,7 @@
 
 ## 桃園至洛杉磯的跨年查詢
 
-以 2026-12-28 從桃園 TPE 出發、2027-01-01 從洛杉磯 LAX 回程、1 位成人經濟艙、不限中停為例，30 個入口能帶入部分條件，其中 27 個能帶入去回日期，22 個也能帶入人數和艙等。反方向分別為 27、26 和 21 個。這是程式可產生的網址數量，能顯示售價的網站數量會隨庫存、網路及網站限制變動。
+以 2026-12-28 從桃園 TPE 出發、2027-01-01 從洛杉磯 LAX 回程、1 位成人經濟艙、不限中停為例，32 個入口能帶入部分條件，其中 29 個能帶入去回日期，24 個也能帶入人數和艙等。反方向分別為 29、28 和 23 個。這是程式可產生的網址數量，能顯示售價的網站數量會隨庫存、網路及網站限制變動。
 
 2026-12-15 台北時間 01:13 的公開瀏覽器查價，三筆均為當時的**每人來回參考起價**，以新台幣計。旅客尚未選定完整航班，無法據此保證能買到同價機票或兩程直飛。以下連結會重新查詢，可見價格可能已變動。
 
@@ -40,7 +40,7 @@
 
 ## 成人數、艙等與美國航點
 
-以下僅統計非航空公司的網站。桃園至洛杉磯可在 14 站的查詢網址帶入成人數及艙等，反向則有 13 站。FunTime 只對已確認出發代碼的台灣機場送出查詢。[GoCarry](https://cheapfly.gocarry.tw/snapshots) 另支援 1 至 8 人，不提供艙等選單。9 人時網址不填該站人數，不能將外站預設報價當作全員總額。新聯華只預填出發與抵達機場。
+以下僅統計非航空公司的網站。桃園至洛杉磯可在 16 站的查詢網址帶入成人數及艙等，反向則有 15 站。FunTime 只對已確認出發代碼的台灣機場送出查詢。[GoCarry](https://cheapfly.gocarry.tw/snapshots) 另支援 1 至 8 人，不提供艙等選單。9 人時網址不填該站人數，不能將外站預設報價當作全員總額。新聯華只預填出發與抵達機場。
 
 各站顯示的價格可能是每人單價或全體總額。比較前請檢查去回程是否相同艙等，及稅金、行李和手續費的計入方式。
 
@@ -53,6 +53,8 @@
 | [東南](https://flight.settour.com.tw/index.html) | `adtCount` | Y、W、C、F |
 | [山富](https://www.travel4u.com.tw/flight/) | `adult` | 2、3、1、0 |
 | [FunTime](https://www.funtime.com.tw/oveticket/) | `adt` | EC、PE、BS、FR |
+| [LINE 旅遊](https://travel.line.me/flights) | `numOfAdult` | 1、2、3、4 |
+| [Wego](https://www.wego.tw/) | 路徑中的成人數 | `economy`、`premium_economy`、`business`、`first` |
 | [Trip.com](https://tw.trip.com/flights/) | `adult` 與 `quantity` | y、s、c、f |
 | [Expedia](https://www.expedia.com.tw/Flights) | `passengers` | `economy`、`premium`、`business`、`first` |
 | [KAYAK](https://www.tw.kayak.com/flights/) | 路徑中的成人數 | 預設經濟艙、`premium`、`business`、`first` |
@@ -65,7 +67,7 @@
 
 ## 桃園飛成田的查詢範例
 
-以 TPE–NRT、2027-03-01 去程、2027-03-15 回程、1 成人經濟艙為例，含航空公司共 33 站可帶入部分條件，其中 29 站帶入去回日期。下表為較早核對的 16 個非航司入口。[SOAR](https://soar.com.tw/routes/tpe-nrt) 和 [FareThai](https://farethai.com/flights/tpe-nrt/) 另有機場對應的航線日曆，日期可能不同。是否有票、可付款及最終金額均須至外站確認。
+以 TPE–NRT、2027-03-01 去程、2027-03-15 回程、1 成人經濟艙為例，含航空公司共 35 站可帶入部分條件，其中 31 站帶入去回日期。下表為較早核對的 16 個非航司入口。[SOAR](https://soar.com.tw/routes/tpe-nrt) 和 [FareThai](https://farethai.com/flights/tpe-nrt/) 另有機場對應的航線日曆，日期可能不同。是否有票、可付款及最終金額均須至外站確認。
 
 | 官網 | 連結內容 | 觀察與限制 |
 |---|---|---|
