@@ -127,3 +127,21 @@ test("the daily snapshot asks only agencies that allow automated reads and keeps
     o.returnDate === "2095-02-05" && /^https:\/\//.test(o.url) && o.readAt));
   assert.deepEqual(await readAgencies("TPE-BNE", offers, { fetchImpl: () => assert.fail("not popular"), now }), { offers: [], sources: [] });
 });
+
+test("retained quotes keep their own time, expire individually and lose the badge after recovery", () => {
+  const oldAt = "2026-12-15T08:24:00Z";
+  const batchAt = "2026-12-16T08:58:00Z";
+  const old = { ...basic, readAt: oldAt, seller: "全日空" };
+  const fresh = { ...basic, readAt: batchAt, seller: "星宇航空" };
+  const failed = [{ name: "全日空", status: "error" }];
+  const route = page => ({ routes: { "TPE-NRT": page } });
+  const readAtTime = (page, time) => read(route(page), basic, basic.departure, Date.parse(time));
+  const merged = { ...merge({ offers: [fresh], sources: failed }, { offers: [old] }), readAt: batchAt };
+  let rows = readAtTime(merged, batchAt).offers;
+  assert.deepEqual(rows, [fresh, { ...old, retained: true }]);
+  assert.deepEqual(readAtTime(pack([fresh, old], failed, batchAt), batchAt).offers, rows, "legacy archive");
+  assert.deepEqual(readAtTime(merged, "2026-12-22T08:24:00Z").offers, [fresh]);
+  const recovered = { ...old, readAt: "2026-12-17T08:58:00Z", price: 12500 };
+  const next = { ...merge({ offers: [recovered], sources: [{ name: old.seller, status: "ok" }] }, { offers: rows }), readAt: recovered.readAt };
+  assert.deepEqual(readAtTime(next, recovered.readAt).offers, [recovered]);
+});

@@ -97,7 +97,8 @@ async function save(archive) {
 
 function merge(page, previous) {
   const failed = new Set(page.sources.filter(s => s.status === "error").map(s => s.name));
-  const fallback = previous.offers.filter(item => item.searched || failed.has(item.seller));
+  const fallback = previous.offers.filter(item => item.searched || failed.has(item.seller))
+    .map(item => ({ ...item, retained: true }));
   return pack([...page.offers, ...fallback], page.sources);
 }
 

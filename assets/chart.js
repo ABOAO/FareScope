@@ -13,6 +13,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, timeTex
   const details = $("ticket");
   const money = n => price(n).replace("NT$ ", "");
   const date = s => s.replaceAll("-", "/");
+  const quoteTime = item => item.retained ? "沿用舊價 · " + observed(item) : observed(item);
 
   function logo(group) {
     const badge = node("span", "logo");
@@ -66,7 +67,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, timeTex
     body.append(sub);
     const source = node("div", "ticket-source");
     source.append(node("span", "", by === "seller" ? "最低價來自" : "售票來源"), node("strong", "", item.seller));
-    const observation = node("small", "ticket-time", observed(item));
+    const observation = node("small", "ticket-time", quoteTime(item));
     observation.prepend(icon("clock"));
     body.append(source, observation);
     const note = item.pasted ? "自行貼上的山富含稅來回參考價，僅確認去程航空，回程待選。" : item.outboundOnly ? "來回參考價。僅確認去程航空，回程待選，價格可能隨搭配變動。" : item.kind === "reference" ? [item.taxes || "稅費待確認", item.details].filter(Boolean).join(" · ") :
@@ -86,7 +87,8 @@ function setupComparison({ $, node, button, link, icon, price, stopText, timeTex
         const line = node("div", "ticket-source");
         const name = by === "airline" ? other.seller : carrierFor(other)?.name || "未標明航空公司";
         line.append(other.url ? link(other.url, name) : node("span", "", name), node("strong", "", price(other.price)));
-        list.append(line);
+        if (other.retained) list.append(line, node("small", "", quoteTime(other)));
+        else list.append(line);
       }
       body.append(list);
     }
@@ -106,7 +108,8 @@ function setupComparison({ $, node, button, link, icon, price, stopText, timeTex
   }
 
   function chartRow(row, index) {
-    const outbound = by === "airline" && row.offers[0].outboundOnly;
+    const item = row.offers[0];
+    const outbound = by === "airline" && item.outboundOnly;
     const title = outbound ? row.name.replace(/（去程）$/, "") : row.name;
     const choice = button("", () => selectRow(row, true), "chart-row");
     choice.dataset.key = row.key;
@@ -119,6 +122,7 @@ function setupComparison({ $, node, button, link, icon, price, stopText, timeTex
     if (["reference","exact","portal","flightlist"].includes(row.offers[0].kind) && row.offers[0].taxes !== "含稅") {
       name.append(node("small", "", "稅費待確認"));
     }
+    if (item.retained) name.append(node("small", "chart-retained", quoteTime(item)));
     carrier.append(logo(row), name);
     const bar = node("span", "track");
     bar.setAttribute("aria-hidden", "true");
