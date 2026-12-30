@@ -4,7 +4,7 @@ const published = require("./public-fares");
 const airlines = require("./airline-fares");
 const soar = require("./soar");
 const goCarry = require("./gocarry");
-const { today, matchesRoute } = require("../assets/fares");
+const { originToday, matchesRoute } = require("../assets/fares");
 
 const statusError = name => ({ offers: [], sources: [{ name, status: "error", count: 0 }] });
 
@@ -19,7 +19,7 @@ function cached(load) {
     const value = load(query, AbortSignal.timeout(10_000)).then(results => {
       const sources = results.flatMap(result => result.sources);
       const readAt = new Date().toISOString();
-      const earliest = today();
+      const earliest = originToday(query.origin);
       const offers = results.flatMap(result => result.offers)
         .filter(offer => matchesRoute(offer, { origin: query.origin, destination: query.destination }, earliest))
         .map(offer => ({ ...offer, readAt, kind: "reference", adults: 1 }));

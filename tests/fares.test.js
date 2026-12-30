@@ -91,3 +91,15 @@ test("pasted travel site text offers distinct TWD choices without selecting a pr
   assert.deepEqual(pastedPrices("去程 2027-01-02 NT$ 13,100\nTWD13100 / ＮＴ＄１４，０００ USD 620 稅金 $800"), [13100, 14000]);
   assert.deepEqual(pastedPrices("HK$ 1,000 USD 15,600 TWD 123.45 NT$ 1,25"), []);
 });
+
+test("origin calendar follows IANA local midnight and DST with explicit unsupported airport", () => {
+  const {originToday}=require("../assets/fares");
+  const date=new Date("2027-03-15T04:30:00Z");
+  assert.equal(originToday("JFK",date),"2027-03-15");
+  assert.equal(originToday("SFO",date),"2027-03-14");
+  assert.equal(originToday("NRT",new Date("2027-03-14T15:01Z")),"2027-03-15");
+  assert.equal(originToday("TPE",new Date("2027-03-14T15:01Z")),"2027-03-14");
+  assert.equal(originToday("JFK",new Date("2027-01-15T04:30Z")),"2027-01-14");
+  assert.equal(originToday("XYZ",date),null);
+  assert.match(validate({...q,origin:"XYZ"}),/時區/);
+});

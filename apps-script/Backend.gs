@@ -9,8 +9,8 @@ function doGet(e) {
     if (keys.length === 1 && args.health === "1" &&
         (!e.parameters || e.parameters.health?.length === 1)) return send({ ok: true });
     const fields = ["origin", "destination", "departure", "returnDate", "cabin", "adults", "direct"];
-    const earliest = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
     const q = { ...args, adults: Number(args.adults), direct: args.direct === "true" };
+    const earliest = originToday(q.origin);
     if (keys.length !== fields.length || fields.some(key => typeof args[key] !== "string" ||
         (e.parameters && e.parameters[key]?.length !== 1)) ||
         !/^[1-9]$/.test(args.adults) || !/^(true|false)$/.test(args.direct) ||
@@ -64,7 +64,7 @@ function routeFares_(q, earliest) {
   }
   const result = () => ({ offers, sources, readAt });
   if (!jobs.length) return result();
-  if (!reserve_(jobs.length, earliest)) {
+  if (!reserve_(jobs.length, Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd"))) {
     for (const { req } of jobs) sources.push({ name: req.name, status: "busy", count: 0 });
     return result();
   }

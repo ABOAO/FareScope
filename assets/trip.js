@@ -9,7 +9,7 @@
   const fields = ["origin", "destination", "departure", "returnDate", "cabin", "adults", "direct", "view"];
   const malformed = "行程連結不完整或格式有誤，請重新確認機場和日期。";
 
-  function parse(search, earliest = fares.today()) {
+  function parse(search, earliest) {
     // Repair escaped separators only before a recognised field, and avoid
     // decoding a tracking URL as if it were an itinerary.
     const clean = search.replace(/(?:\\|%5c)*(?:&|%26)(?:amp;|amp%3b)?(?=(?:origin|destination|departure|returnDate|adults|cabin|direct|view|trip)(?:=|%3d))/gi, "&")
@@ -41,7 +41,7 @@
       departure: p.get("departure"), returnDate: p.get("returnDate"), adults: Number(adults),
       cabin: (p.get("cabin") ?? "economy").toLowerCase(), direct: direct === "true"
     };
-    const error = fares.validate(query, earliest);
+    const error = fares.validate(query, earliest ?? fares.originToday(query.origin));
     return error ? { error } : { query, view };
   }
 

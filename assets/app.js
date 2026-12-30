@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { cabins, maxAdults, today, validate, splitReferences, matches, sameTrip, sortOffers, manualPrice, pastedPrices } = Fares;
+  const { cabins, maxAdults, today, originToday, validate, splitReferences, matches, sameTrip, sortOffers, manualPrice, pastedPrices } = Fares;
   const { sites, linkFor } = FareSites;
   const $ = id => document.getElementById(id);
   const enabled = document.documentElement.dataset.providers.split(",").filter(Boolean);
@@ -102,7 +102,7 @@
   const manual = new Set();
   const lineSite = sites.find(site => site.id === "line");
   function snapshot(q) {
-    const page = FareArchive.read(globalThis.FareData, q, today());
+    const page = FareArchive.read(globalThis.FareData, q, originToday(q.origin));
     // LINE interprets timestamps in the visitor's timezone. Rebuild each
     // archived link for the observed trip, including alternative dates.
     for (const row of page.offers) {
@@ -273,7 +273,7 @@
   function renderResults(reset = false) {
     const q = readQuery();
     const error = validate(q);
-    const earliest = today();
+    const earliest = originToday(q.origin);
     const live = FareSession.combine(lastLive, results);
     const activeRefs = FareSession.combine(references, live).filter(x => x.kind === "reference");
     const { matching, supplementary, otherDates } = splitReferences(activeRefs, q, earliest);
@@ -419,7 +419,7 @@
 
   function renderAlternatives() {
     const q = readQuery();
-    const earliest = today();
+    const earliest = originToday(q.origin);
     const { otherDates: others } = splitReferences(references, q, earliest);
     $("flexible").hidden = !others.length;
     $("alternatives").replaceChildren();
@@ -493,7 +493,8 @@
     $("local-link").hidden = !!validate(q);
     scope = "auto";
     $("cabin").style.setProperty("--size", cabins[q.cabin].length + "em");
-    $("return-date").min = q.departure || today();
+    $("departure-date").min = originToday(q.origin) || "";
+    $("return-date").min = q.departure || originToday(q.origin) || "";
     $("kind").value = "all";
     $("filter-error").textContent = validate(q);
     $("progress").textContent = "";

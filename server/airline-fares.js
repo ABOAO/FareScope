@@ -1,6 +1,6 @@
 "use strict";
 
-const { today } = require("../assets/fares");
+const { originToday } = require("../assets/fares");
 
 function createSource({ cabins, validDate }) {
   // Static city paths from the airlines' Taiwan market sitemaps. A city can
@@ -202,7 +202,7 @@ function createSource({ cabins, validDate }) {
 
 const { routes, names, requests, parse } = createSource(require("../assets/fares"));
 async function search(query, { fetchImpl = globalThis.fetch, signal, now = new Date() } = {}) {
-  const earliest = today(now);
+  const earliest = originToday(query.origin, now);
   const results = await Promise.all(requests(query).map(async request => {
     const result = (status, offers = []) => ({
       source: { name: request.name, status, count: offers.length }, offers

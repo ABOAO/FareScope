@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createReader } = require("./references");
 const { pack, read } = require("../assets/archive");
-const { today, cabins, sameTrip } = require("../assets/fares");
+const { originToday, cabins, sameTrip } = require("../assets/fares");
 const { catalog } = require("../assets/places");
 const { sites, linkFor } = require("../assets/sites");
 const agency = require("../assets/agency-fares");
@@ -63,7 +63,7 @@ const kept = ["seller", "airline", "price", "carrierCodes", "details", "stops", 
   "duration", "departureTime", "returnTime", "taxes", "departure", "returnDate", "cabin", "outboundOnly"];
 async function readAgencies(pair, offers, { fetchImpl = globalThis.fetch, now = new Date(), each = 5 } = {}) {
   const [origin, destination] = pair.split("-");
-  const dates = topDates(offers, today(new Date(now.getTime() + 3 * 86400000)));
+  const dates = topDates(offers, originToday(origin, new Date(now.getTime() + 3 * 86400000)));
   if (!dates || !popular.includes(pair)) return { offers: [], sources: [] };
   const query = { origin, destination, departure: dates[0], returnDate: dates[1], adults: 1, cabin: "economy", direct: false };
   // An automated daily read honours robots.txt. Agencies that disallow
@@ -113,7 +113,7 @@ async function main(requested) {
     const agencies = await readAgencies(pair, page.offers).catch(() => ({ offers: [], sources: [] }));
     page.offers.push(...agencies.offers);
     page.sources.push(...agencies.sources);
-    const old = read(previous, { origin, destination }, today());
+    const old = read(previous, { origin, destination }, originToday(origin));
     archive.routes[pair] = merge(page, old);
     count += page.offers.length;
     console.log(pair, page.offers.length, page.sources.filter(s => s.status !== "unsupported").map(s => s.name + " " + (s.count || s.status)).join(" / "));
