@@ -14,7 +14,7 @@
 
   function read(archive, { origin, destination }, earliest, now = Date.now()) {
     const page = archive?.routes?.[origin + "-" + destination];
-    if (!page) return { offers: [], sources: [] };
+    if (!page || !earliest) return { offers: [], sources: [] };
     const fresh = time => now - Date.parse(time) < 7 * 86400000;
     const offers = [];
     for (const [i, departure, returnDate, price] of page.rows) {

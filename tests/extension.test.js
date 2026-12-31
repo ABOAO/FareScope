@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { execFileSync } = require("node:child_process");
+const { files: bundleFiles } = require("../scripts/bundle-extension");
 const { sites, linkFor } = require("../assets/sites");
 const manifest = require("../extension/manifest.json");
 
@@ -126,7 +128,7 @@ const hosts = { "www.google.com": "Google 航班", "www.travel4u.com.tw": "山�
   "www.wego.tw": "Wego 與我旅遊" };
 const tabSites = ["google", "travel4u", "kayak", "trip", "eztravel", "lion", "wego"];
 
-function worker({ changeTab, readResult, fetchImpl } = {}) {
+function worker({ changeTab, readResult, fetchImpl, readSource = source, quote = query, fixedDate } = {}) {
   const created = [], removed = [], scripts = [], fetched = [];
   const runtime = { id: sender.id, onConnect: channel() };
   const tabs = {
@@ -147,7 +149,7 @@ function worker({ changeTab, readResult, fetchImpl } = {}) {
       scripts.push({ target, world, func, args });
       const name = hosts[new URL(created.find(t => t.id === target.tabId).url).host];
       const result = {
-        offers: [{ ...query, seller: name, cabin: "經濟艙", price: 35000, airline: "測試航空",
+        offers: [{ ...quote, seller: name, cabin: "經濟艙", price: 35000, airline: "測試航空",
           outboundOnly: true, outboundStops: 0, url: "https://invalid.example/", unrelated: "ignored" }],
         sources: [{ name, status: "ok", count: 1 }]
       };
@@ -157,15 +159,18 @@ function worker({ changeTab, readResult, fetchImpl } = {}) {
   let clock = 0;
   const ctx = vm.createContext({
     URL, URLSearchParams, btoa, AbortController,
-    Date: class extends Date { static now() { return clock; } },
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length || !fixedDate ? args : [fixedDate])); }
+      static now() { return clock; }
+    },
     // Short pauses advance the clock at once. Long safety timers never fire here.
     setTimeout: (fn, ms) => { if (ms < 10000) { clock += ms; queueMicrotask(fn); } return 0; },
     clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     fetch: async (url, init) => { fetched.push({ url, init }); return fetchImpl ? fetchImpl(url, init) : new Response("", { status: 500 }); },
     chrome: { runtime, tabs, scripting },
-    importScripts: (...files) => { for (const file of files) vm.runInContext(source(file), ctx); }
+    importScripts: (...files) => { for (const file of files) vm.runInContext(readSource(file), ctx); }
   });
-  vm.runInContext(source("extension/worker.js"), ctx);
+  vm.runInContext(readSource("extension/worker.js"), ctx);
   const connect = (patch = {}) => {
     const port = fakePort("lookup", { ...sender, ...patch });
     runtime.onConnect.send(port);
@@ -260,4 +265,30 @@ test("closing FareScope stops opening tabs and posts nothing more than the final
   const result = await w.request();
   assert.deepEqual(result.offers, []);
   assert.deepEqual(result.partials, []);
+});
+
+// Test the actual user-downloadable binary, not just copies of its source.
+const zip = path.join(root, "assets/farescope-extension.zip");
+const zipPath = file => file.replace(/^extension\//, "");
+const zipSource = file => execFileSync("unzip", ["-p", zip, zipPath(file)], { encoding: "utf8" });
+test("downloadable extension exactly contains current allowlisted sources", () => {
+  const entries = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim().split(/\r?\n/);
+  assert.deepEqual(entries, bundleFiles);
+  for (const file of bundleFiles) {
+    const from = file.startsWith("assets/") ? file : "extension/" + file;
+    assert.equal(zipSource(from), source(from), "stale packaged source: " + file);
+  }
+});
+test("distributed extension accepts SFO local March 14, rejects March 13 at fixed UTC time", async () => {
+  const local = { ...query, origin: "SFO", destination: "TPE",
+    departure: "2027-03-14", returnDate: "2027-03-21" };
+  const w = worker({ readSource: zipSource, quote: local, fixedDate: "2027-03-15T04:30:00Z" });
+  const rejected = w.connect();
+  rejected.deliver({ ...message, query: { ...local, departure: "2027-03-13" } });
+  assert.equal(rejected.disconnected, true);
+  assert.equal(w.created.length, 0);
+  assert.equal(w.fetched.length, 0);
+  const result = await w.request({ ...message, query: local });
+  assert.ok(w.created.length > 0);
+  assert.ok(result.offers.some(offer => offer.origin === "SFO" && offer.departure === local.departure && offer.price === 35000));
 });

@@ -46,3 +46,6 @@ node --test tests/airports.test.js
 ```sh
 python3 scripts/airports.py --csv /path/to/airports.csv --avia /path/to/airports.json --check
 ```
+
+## 出發機場日期（2026-12-30）
+日期校驗使用 IANA 時區及當地曆日，不使用瀏覽器所在時區。從 [Aviasales 官方機場目錄](https://support.travelpayouts.com/hc/en-us/articles/360018907280-Flight-data-by-Aviasales) 的 HTTPS JSON（下載快照 SHA-256 `8c275b0ff4e4f4b0867f24ec38f39fb666c66fb5502eb31a1aec881962cba125`）僅保留與既有目錄 IATA、國別一致且有效的時區，另保留明確列出的常用國際及台灣代碼。未知、衝突或無對應時區的機場不猜測，請改選有時區的出發機場。票價時間戳與新鮮度、配額、訂票行為不變。

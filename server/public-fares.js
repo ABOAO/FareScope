@@ -1,6 +1,6 @@
 'use strict';
 
-const { today } = require('../assets/fares');
+const { originToday } = require('../assets/fares');
 
 function createSource({ validDate, cabins }) {
   // Route pages are published by city. Filter individual offers by both airport
@@ -198,7 +198,7 @@ const {requests, parse, routes} = createSource(require('../assets/fares'));
 // Route snapshots are independent of selected dates. The caller separates
 // date matches, other dates and unknown stop counts from live quotes.
 async function search(query, {fetchImpl = globalThis.fetch, signal, now = new Date()} = {}) {
-  const earliest = today(now);
+  const earliest = originToday(query.origin, now);
   const results = await Promise.all(requests(query).map(async request => {
     const {name} = request;
     const result = (status, offers = []) => ({source: {name, status, count: offers.length}, offers});

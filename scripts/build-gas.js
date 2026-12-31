@@ -3,7 +3,7 @@
 const { readFileSync, mkdirSync, writeFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { buildSources } = require("./gas-sources");
-const { validDate, validate, cabins, maxAdults } = require("../assets/fares");
+const { validDate, validate, cabins, maxAdults, zones } = require("../assets/fares");
 const { hosts, isPublicSource } = require("../assets/gas");
 
 function build() {
@@ -12,6 +12,8 @@ function build() {
     "const hosts = " + JSON.stringify(hosts) + ";",
     "const cabins = " + JSON.stringify(cabins) + ";",
     "const maxAdults = " + maxAdults + ";",
+    "const zones = " + JSON.stringify(zones) + ";",
+    'function originToday(origin, date = new Date()) { return Object.prototype.hasOwnProperty.call(zones, origin) && Number.isFinite(+date) ? Utilities.formatDate(date, zones[origin], "yyyy-MM-dd") : null; }',
     isPublicSource.toString(), validDate.toString(), validate.toString(),
     buildSources(),
     readFileSync(resolve(__dirname, "../apps-script/Backend.gs"), "utf8")
